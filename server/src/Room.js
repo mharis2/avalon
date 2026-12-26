@@ -1,5 +1,7 @@
+const { randomUUID } = require('crypto');
 const {
     PHASES,
+    MIN_PLAYERS,
     QUEST_TEAM_SIZES,
     MAX_REJECTIONS,
     TEAM_GOOD,
@@ -18,9 +20,17 @@ const {
 class Room {
     constructor(code, hostPlayer) {
         this.code = code;
+        hostPlayer.connected = true;
         this.players = [hostPlayer];
         this.hostId = hostPlayer.id;
         this.phase = PHASES.LOBBY;
+
+        // Secrets that prove who owns a seat: playerId → token. Kept apart from `players`,
+        // because player objects are sent to everyone.
+        this.seatTokens = new Map();
+
+        // Goes up on every reset, so a timer can tell that its game is over
+        this.gameNumber = 0;
 
         // Host-configurable role toggles
         this.enabledRoles = {
@@ -37,6 +47,7 @@ class Room {
         this.currentLeaderIndex = 0;
         this.currentQuestIndex = 0;
         this.currentQuestReveal = null;
+        this.phaseAfterReveal = null;
         this.rejectionTrack = 0;
         this.questResults = [];        // Array of { passed, failCount, successCount }
         this.proposedTeam = [];
@@ -46,6 +57,12 @@ class Room {
         this.winner = null;
         this.winReason = null;
         this.assassinationTarget = null;
+
+        // When someone leaves in the middle of a game, see playerLeaves()
+        this.gone = [];                // players the game goes on without
+        this.calledOffTeams = 0;       // teams that were given up because of it
+        this.crownMoved = false;       // the leader left mid-round, so the crown is already with the next one
+        this.questPlayerCount = 0;     // how many were playing when the current team was approved
 
         // Countdown sync
         this.countdownStartTime = null;
@@ -70,16 +87,129 @@ class Room {
         this.players.push(player);
     }
 
-    removePlayer(playerId) {
-        this.players = this.players.filter(p => p.id !== playerId);
-        // Transfer host if host leaves
-        if (playerId === this.hostId && this.players.length > 0) {
-            this.hostId = this.players[0].id;
+    /*
+     * Someone is gone for good: they left, or stayed offline for too long. The game goes on if it can.
+     * Returns what it means for the others, and socketHandlers.js tells them:
+     *   'lobby'       no game is running
+     *   'over'        the game is already decided, and everyone is looking at the result
+     *   'again'       nobody has played yet, so the roles have to be dealt again
+     *   'ended'       too few players are left
+     *   'called-off'  the round needed them. The team is given up without a rejection, and the crown moves on
+     *   'crown'       they were choosing a team, so the crown moves on
+     *   'won'         they were the Assassin, and nobody else can strike Merlin
+     *   'goes-on'     the round can do without them
+     */
+    playerLeaves(playerId) {
+        const player = this.getPlayer(playerId);
+        this.seatTokens.delete(playerId);
+
+        // Once the quests are decided, roles still matter. They stay in the list, so the Assassin can
+        // strike them too, and in the end everyone sees who was who.
+        if (this.questsDecided()) {
+            Object.assign(player, { connected: false, gone: true });
+            this.passHost(playerId);
+            if (this.phase === PHASES.GAME_OVER) return 'over';
+            if (this.phase === PHASES.ASSASSINATION && !this.assassinIsHere()) {
+                this.endWithoutStrike();
+                return 'won';
+            }
+            return 'goes-on';
         }
+
+        const wasLeader = this.getCurrentLeader()?.id === playerId;
+        const cardMissing = this.proposedTeam.includes(playerId) && !this.questActions[playerId];
+        this.takeFromList(player);
+        this.passHost(playerId);
+
+        if (this.phase === PHASES.LOBBY) return 'lobby';
+        if (this.players.length < MIN_PLAYERS) return 'ended';
+        if (this.phase === PHASES.COUNTDOWN || this.phase === PHASES.ROLE_REVEAL) return 'again';
+
+        this.gone.push({ ...player, connected: false, gone: true });
+        if (this.phase === PHASES.TEAM_PROPOSAL) return wasLeader ? 'crown' : 'goes-on';
+
+        this.crownMoved ||= wasLeader;
+        if (this.phase === PHASES.VOTING || (this.phase === PHASES.QUEST && cardMissing)) {
+            this.callOffTeam();
+            return 'called-off';
+        }
+        return 'goes-on';
+    }
+
+    // The crown is a place in the list, so it has to move along when someone before it goes.
+    // If the leader goes, the next player slides into that place.
+    takeFromList(player) {
+        const index = this.players.indexOf(player);
+        this.players.splice(index, 1);
+        if (index < this.currentLeaderIndex) this.currentLeaderIndex--;
+        if (this.currentLeaderIndex >= this.players.length) this.currentLeaderIndex = 0;
+    }
+
+    // Someone who is here has to be the host
+    passHost(fromId) {
+        if (this.hostId !== fromId) return;
+        const others = this.players.filter(p => p.id !== fromId && !p.gone);
+        const next = others.find(p => p.connected) || others[0];
+        if (next) this.hostId = next.id;
+    }
+
+    callOffTeam() {
+        // On a quest, the vote for this team is already in the history
+        if (this.phase === PHASES.QUEST) this.voteHistory[this.voteHistory.length - 1].calledOff = true;
+        this.calledOffTeams++;
+        this.transitionToTeamProposal();
+        this.advanceLeader();
+    }
+
+    questsDecided() {
+        return this.phase === PHASES.ASSASSINATION || this.phase === PHASES.GAME_OVER
+            || (this.phase === PHASES.QUEST_REVEAL && this.phaseAfterReveal !== PHASES.TEAM_PROPOSAL);
+    }
+
+    // Whoever left earlier comes back into the list for the end of the game
+    seatTheGone() {
+        this.players.push(...this.gone);
+        this.gone = [];
+    }
+
+    // Offline, and the game cannot go on without them
+    isMissing(player) {
+        if (player.connected || player.gone) return false;
+        switch (this.phase) {
+            case PHASES.ROLE_REVEAL: return !this._readyPlayers?.has(player.id);
+            case PHASES.TEAM_PROPOSAL: return player === this.getCurrentLeader();
+            case PHASES.VOTING: return !this.votes[player.id];
+            case PHASES.QUEST: return this.proposedTeam.includes(player.id) && !this.questActions[player.id];
+            case PHASES.ASSASSINATION: return true; // only one can be needed, but that would tell who the Assassin is
+            default: return false;
+        }
+    }
+
+    assassinIsHere() {
+        return this.players.some(p => !p.gone && this.roleAssignments[p.id]?.key === 'assassin');
+    }
+
+    // Good has won three quests, and there is nobody left who could still take that away
+    endWithoutStrike() {
+        this.phase = PHASES.GAME_OVER;
+        this.winner = TEAM_GOOD;
+        this.winReason = 'assassin_gone';
     }
 
     getPlayer(playerId) {
         return this.players.find(p => p.id === playerId);
+    }
+
+    // ─── Seat Tokens ────────────────────────────────────────────────
+    // Player IDs are public, so an ID alone must not be enough to come back as that player.
+    issueSeatToken(playerId) {
+        const token = randomUUID();
+        this.seatTokens.set(playerId, token);
+        return token;
+    }
+
+    ownsSeat(playerId, token) {
+        return typeof token === 'string' && this.seatTokens.get(playerId) === token;
     }
 
     // ─── Role Toggles ──────────────────────────────────────────────
@@ -118,8 +248,8 @@ class Room {
 
     // ─── Start Game ─────────────────────────────────────────────────
     startGame() {
-        if (this.players.length < 5) {
-            throw new Error('Need at least 5 players to start');
+        if (this.players.length < MIN_PLAYERS) {
+            throw new Error(`Need at least ${MIN_PLAYERS} players to start`);
         }
         if (this.players.length > 10) {
             throw new Error('Maximum 10 players');
@@ -144,7 +274,7 @@ class Room {
 
     // ─── Role Info for a Player ─────────────────────────────────────
     getRoleInfoForPlayer(playerId) {
-        return getRoleInfo(playerId, this.roleAssignments, this.players);
+        return getRoleInfo(playerId, this.roleAssignments, [...this.players, ...this.gone]);
     }
 
     // ─── Transition to Role Reveal ──────────────────────────────────
@@ -165,9 +295,16 @@ class Room {
         return this.players[this.currentLeaderIndex];
     }
 
+    // ─── Get Player Count ───────────────────────────────────────────
+    // The number that team sizes and the two-fail rule go by. A quest keeps the number from when its team
+    // was approved, so the rules do not change under it if someone leaves.
+    getPlayerCount() {
+        return this.phase === PHASES.QUEST ? this.questPlayerCount : this.players.length;
+    }
+
     // ─── Get Current Quest Team Size ────────────────────────────────
     getCurrentQuestTeamSize() {
-        return QUEST_TEAM_SIZES[this.players.length]?.[this.currentQuestIndex];
+        return QUEST_TEAM_SIZES[this.getPlayerCount()]?.[this.currentQuestIndex];
     }
 
     // ─── Propose Team ──────────────────────────────────────────────
@@ -231,6 +368,7 @@ class Room {
             this.phase = PHASES.QUEST;
             this.questActions = {};
             this.rejectionTrack = 0;
+            this.questPlayerCount = this.players.length;
         } else {
             // Rejection
             this.rejectionTrack++;
@@ -286,7 +424,7 @@ class Room {
             if (a === 'fail' && b === 'success') return 1;
             return 0;
         });
-        const result = evaluateQuest(actions, this.currentQuestIndex, this.players.length);
+        const result = evaluateQuest(actions, this.currentQuestIndex, this.getPlayerCount());
 
         this.questResults.push(result);
         this.currentQuestIndex++;
@@ -297,10 +435,16 @@ class Room {
         // Check win condition
         const winCheck = checkWinCondition(this.questResults, this.rejectionTrack);
         if (winCheck) {
-            if (winCheck.goToAssassination && this.enabledRoles.merlin) {
+            if (winCheck.goToAssassination && this.enabledRoles.merlin && this.assassinIsHere()) {
                 // Good passed 3 quests, but Assassin gets to try
                 nextPhase = PHASES.ASSASSINATION;
                 winState = { ...result, goToAssassination: true, gameOver: false };
+            } else if (winCheck.goToAssassination && this.enabledRoles.merlin) {
+                // The Assassin has left
+                nextPhase = PHASES.GAME_OVER;
+                this.winner = TEAM_GOOD;
+                this.winReason = 'assassin_gone';
+                winState = { ...result, goToAssassination: false, gameOver: true, winner: this.winner, winReason: this.winReason };
             } else if (winCheck.goToAssassination && !this.enabledRoles.merlin) {
                 // No Merlin → Good wins outright
                 nextPhase = PHASES.GAME_OVER;
@@ -320,6 +464,7 @@ class Room {
         }
 
         this.phase = PHASES.QUEST_REVEAL;
+        this.phaseAfterReveal = nextPhase;
         this.currentQuestReveal = { actions, result: winState };
 
         return {
@@ -329,7 +474,26 @@ class Room {
         };
     }
 
+    // ─── Finish Quest Reveal ────────────────────────────────────────
+    // Moves on to what resolveQuest() decided, once players have seen the cards.
+    finishQuestReveal() {
+        if (this.phase !== PHASES.QUEST_REVEAL) {
+            throw new Error('Not in quest reveal phase');
+        }
 
+        if (this.phaseAfterReveal === PHASES.TEAM_PROPOSAL) {
+            this.transitionToTeamProposal();
+            this.advanceLeader();
+            this.rejectionTrack = 0;
+            this.currentQuestReveal = null;
+        } else {
+            this.phase = this.phaseAfterReveal;
+            this.seatTheGone();
+            // The Assassin can leave while the cards are shown
+            if (this.phase === PHASES.ASSASSINATION && !this.assassinIsHere()) this.endWithoutStrike();
+        }
+        this.phaseAfterReveal = null;
+    }
 
     // ─── Assassination ─────────────────────────────────────────────
     assassinate(assassinId, targetId) {
@@ -373,16 +537,24 @@ class Room {
 
     // ─── Advance Leader ─────────────────────────────────────────────
     advanceLeader() {
-        this.currentLeaderIndex = (this.currentLeaderIndex + 1) % this.players.length;
+        if (!this.crownMoved) this.currentLeaderIndex = (this.currentLeaderIndex + 1) % this.players.length;
+        this.crownMoved = false;
     }
 
     // ─── Reset For New Game (keeps players in room) ──────────────────
     resetForNewGame() {
+        this.gameNumber++;
         this.phase = PHASES.LOBBY;
+        this.players = this.players.filter(p => !p.gone);
+        this.gone = [];
+        this.calledOffTeams = 0;
+        this.crownMoved = false;
+        this.questPlayerCount = 0;
         this.roleAssignments = {};
         this.currentLeaderIndex = 0;
         this.currentQuestIndex = 0;
         this.currentQuestReveal = null;
+        this.phaseAfterReveal = null;
         this.rejectionTrack = 0;
         this.questResults = [];
         this.proposedTeam = [];
@@ -406,7 +578,10 @@ class Room {
                 name: p.name,
                 isHost: p.id === this.hostId,
                 connected: p.connected,
+                gone: Boolean(p.gone),
+                missing: this.isMissing(p),
             })),
+            gone: this.gone.map(({ id, name }) => ({ id, name })), // for the past votes
             hostId: this.hostId,
             enabledRoles: this.enabledRoles,
             currentLeader: this.getCurrentLeader()
@@ -420,9 +595,12 @@ class Room {
             questResults: this.questResults,
             proposedTeam: this.proposedTeam,
             voteHistory: this.voteHistory,
+            calledOffTeams: this.calledOffTeams,
+            gameNumber: this.gameNumber,
             winner: this.winner,
             winReason: this.winReason,
-            questTeamSizes: QUEST_TEAM_SIZES[this.players.length] || [],
+            playerCount: this.getPlayerCount(),
+            questTeamSizes: QUEST_TEAM_SIZES[this.getPlayerCount()] || [],
             countdownStartTime: this.countdownStartTime,
             miniGameEnabled: this.miniGameEnabled,
         };

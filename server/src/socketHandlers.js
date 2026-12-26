@@ -9,8 +9,84 @@ function generateId() {
 const VOTE_RESULT_DELAY = 4000;   // Show vote result for 4 seconds
 
 // Quest reveal timing — matches client QuestReveal.jsx
-// 2 steps per card (1s each: facedown + flip) + 3.5s result viewing
+// How long the result stays. The time for the cards is added up in resolveQuestAndBroadcast()
 const QR_RESULT_VIEW_MS = 3500;
+
+// Countdown: 3, 2 and 1 for a second each, then GO!. Matches client Countdown.jsx
+const COUNTDOWN_MS = 4500;
+
+// Every timed step goes through here. The room can be reset while a timer is waiting
+// (the host ends the game, or too few players are left), and then the step must not happen.
+function laterInThisGame(room, ms, step) {
+    const game = room.gameNumber;
+    setTimeout(() => {
+        if (room.gameNumber === game) step();
+    }, ms);
+}
+
+function broadcastCountdown(io, room, roomManager) {
+    io.to(room.code).emit('game-countdown', {
+        countdownStartTime: room.countdownStartTime,
+        state: room.getPublicState(),
+    });
+
+    laterInThisGame(room, COUNTDOWN_MS, () => {
+        room.transitionToRoleReveal();
+
+        // Send each player their private role info
+        room.players.forEach(player => {
+            const roleInfo = room.getRoleInfoForPlayer(player.id);
+            // Find socket for this player
+            for (const [sId, m] of roomManager.playerRoomMap.entries()) {
+                if (m.playerId === player.id && m.roomCode === room.code) {
+                    io.to(sId).emit('role-reveal', {
+                        roleInfo,
+                        state: room.getPublicState(),
+                    });
+                    break;
+                }
+            }
+        });
+    });
+}
+
+// Deals a new game to everyone who is here. If that is not possible, everyone goes back to the lobby.
+// name: who left and made it necessary, if anyone did
+function dealAgain(io, room, roomManager, name) {
+    room.resetForNewGame();
+    try {
+        room.startGame();
+    } catch (err) {
+        io.to(room.code).emit('returned-to-lobby', { name, state: room.getPublicState() });
+        throw err;
+    }
+    broadcastCountdown(io, room, roomManager);
+}
+
+// Someone is gone for good. Room.playerLeaves() has decided what that means, and this tells the others
+function broadcastLeaving(io, roomManager, { room, name, outcome }) {
+    if (outcome === 'ended') {
+        room.resetForNewGame();
+        io.to(room.code).emit('returned-to-lobby', { name, state: room.getPublicState() });
+        return;
+    }
+    if (outcome === 'won') {
+        io.to(room.code).emit('game-over', {
+            winner: room.winner,
+            winReason: room.winReason,
+            reveal: room.getFullReveal(),
+            state: room.getPublicState(),
+        });
+        return;
+    }
+
+    io.to(room.code).emit('player-left', { name, outcome, state: room.getPublicState() });
+    if (outcome === 'again') {
+        try {
+            dealAgain(io, room, roomManager, name);
+        } catch { /* everyone is back in the lobby, and it says what is wrong */ }
+    }
+}
 
 function resolveVotesAndBroadcast(io, room) {
     const result = room.resolveVotes();
@@ -28,22 +104,23 @@ function resolveVotesAndBroadcast(io, room) {
     });
 
     if (result.gameOver) {
-        setTimeout(() => {
+        laterInThisGame(room, VOTE_RESULT_DELAY, () => {
+            room.seatTheGone();
             io.to(room.code).emit('game-over', {
                 winner: room.winner,
                 winReason: room.winReason,
                 reveal: room.getFullReveal(),
                 state: room.getPublicState(),
             });
-        }, VOTE_RESULT_DELAY);
+        });
     } else {
         // Auto-advance to next phase after delay
-        setTimeout(() => {
+        laterInThisGame(room, VOTE_RESULT_DELAY, () => {
             io.to(room.code).emit('phase-change', {
                 phase: room.phase,
                 state: room.getPublicState(),
             });
-        }, VOTE_RESULT_DELAY);
+        });
     }
 }
 
@@ -66,36 +143,24 @@ function resolveQuestAndBroadcast(io, room) {
     const cardsDuration = teamSize > 0 ? ((teamSize - 1) * 2700 + 4000) : 0;
     const animationDuration = cardsDuration + QR_RESULT_VIEW_MS;
 
-    setTimeout(() => {
-        const { result, nextPhase } = questResult;
+    laterInThisGame(room, animationDuration, () => {
+        room.finishQuestReveal();
 
-        room.phase = nextPhase;
-
-        if (nextPhase === PHASES.GAME_OVER) {
+        if (room.phase === PHASES.GAME_OVER) {
             io.to(room.code).emit('game-over', {
-                winner: result.winner,
-                winReason: result.winReason,
+                winner: room.winner,
+                winReason: room.winReason,
                 reveal: room.getFullReveal(),
                 state: room.getPublicState(),
             });
         } else {
-            // Apply preparation for TEAM_PROPOSAL if that is the next phase
-            if (nextPhase === PHASES.TEAM_PROPOSAL) {
-                room.advanceLeader();
-                room.rejectionTrack = 0;
-                room.proposedTeam = [];
-                room.votes = {};
-                room.questActions = {};
-                room.currentQuestReveal = null; // Clear the previous reveal
-            }
-
             // Auto-advance to assassination or next proposal
             io.to(room.code).emit('phase-change', {
                 phase: room.phase,
                 state: room.getPublicState(),
             });
         }
-    }, animationDuration);
+    });
 }
 
 function setupSocketHandlers(io, roomManager) {
@@ -117,9 +182,10 @@ function setupSocketHandlers(io, roomManager) {
                 const playerId = generateId();
                 const player = { id: playerId, name: playerName.trim(), socketId: socket.id };
                 const room = roomManager.createRoom(player, socket.id);
+                const token = room.issueSeatToken(playerId);
 
                 socket.join(room.code);
-                callback({ success: true, roomCode: room.code, playerId, state: room.getPublicState() });
+                callback({ success: true, roomCode: room.code, playerId, token, state: room.getPublicState() });
             } catch (err) {
                 callback({ error: err.message });
             }
@@ -140,9 +206,10 @@ function setupSocketHandlers(io, roomManager) {
                 const playerId = generateId();
                 const player = { id: playerId, name: playerName.trim(), socketId: socket.id };
                 const room = roomManager.joinRoom(roomCode.trim().toUpperCase(), player, socket.id);
+                const token = room.issueSeatToken(playerId);
 
                 socket.join(room.code);
-                callback({ success: true, roomCode: room.code, playerId, state: room.getPublicState() });
+                callback({ success: true, roomCode: room.code, playerId, token, state: room.getPublicState() });
 
                 // Notify other players
                 socket.to(room.code).emit('player-joined', {
@@ -192,32 +259,7 @@ function setupSocketHandlers(io, roomManager) {
                 }
 
                 room.startGame();
-
-                // Broadcast countdown start
-                io.to(room.code).emit('game-countdown', {
-                    countdownStartTime: room.countdownStartTime,
-                    state: room.getPublicState(),
-                });
-
-                // After countdown (4 seconds: 3, 2, 1, GO), transition to role reveal
-                setTimeout(() => {
-                    room.transitionToRoleReveal();
-
-                    // Send each player their private role info
-                    room.players.forEach(player => {
-                        const roleInfo = room.getRoleInfoForPlayer(player.id);
-                        // Find socket for this player
-                        for (const [sId, m] of roomManager.playerRoomMap.entries()) {
-                            if (m.playerId === player.id && m.roomCode === room.code) {
-                                io.to(sId).emit('role-reveal', {
-                                    roleInfo,
-                                    state: room.getPublicState(),
-                                });
-                                break;
-                            }
-                        }
-                    });
-                }, 4500);
+                broadcastCountdown(io, room, roomManager);
 
                 callback?.({ success: true });
             } catch (err) {
@@ -232,6 +274,9 @@ function setupSocketHandlers(io, roomManager) {
             try {
                 const room = roomManager.getRoomBySocket(socket.id);
                 if (!room) return callback?.({ error: 'Not in a room' });
+
+                // The roles can be dealt again just before this arrives. Then it is about the old ones
+                if (room.phase !== PHASES.ROLE_REVEAL) return callback?.({ success: true });
 
                 const mapping = roomManager.getPlayerMapping(socket.id);
                 if (!room._readyPlayers) room._readyPlayers = new Set();
@@ -464,32 +509,7 @@ function setupSocketHandlers(io, roomManager) {
                     return callback?.({ error: 'Only the host can restart the game' });
                 }
 
-                // Reset and immediately start a new game
-                room.resetForNewGame();
-                room.startGame();
-
-                // Broadcast countdown
-                io.to(room.code).emit('game-countdown', {
-                    countdownStartTime: room.countdownStartTime,
-                    state: room.getPublicState(),
-                });
-
-                // After countdown, transition to role reveal
-                setTimeout(() => {
-                    room.transitionToRoleReveal();
-                    room.players.forEach(player => {
-                        const roleInfo = room.getRoleInfoForPlayer(player.id);
-                        for (const [sId, m] of roomManager.playerRoomMap.entries()) {
-                            if (m.playerId === player.id && m.roomCode === room.code) {
-                                io.to(sId).emit('role-reveal', {
-                                    roleInfo,
-                                    state: room.getPublicState(),
-                                });
-                                break;
-                            }
-                        }
-                    });
-                }, 4500);
+                dealAgain(io, room, roomManager);
 
                 callback?.({ success: true });
             } catch (err) {
@@ -528,19 +548,35 @@ function setupSocketHandlers(io, roomManager) {
                 const result = roomManager.explicitLeaveRoom(socket.id);
                 if (result) {
                     socket.leave(result.roomCode);
-                    if (result.room) {
-                        io.to(result.roomCode).emit('player-left', {
-                            state: result.room.getPublicState(),
-                        });
-                        // End game if < 5 players mid-game
-                        if (result.room.phase !== PHASES.LOBBY && result.room.players.length < 5) {
-                            result.room.resetForNewGame();
-                            io.to(result.roomCode).emit('returned-to-lobby', {
-                                state: result.room.getPublicState(),
-                            });
-                        }
-                    }
+                    if (result.left) broadcastLeaving(io, roomManager, result.left);
                 }
+                callback?.({ success: true });
+            } catch (err) {
+                callback?.({ error: err.message });
+            }
+        });
+
+        // ═══════════════════════════════════════════════════════════════
+        //  GAME: Go on without someone who is offline (host only)
+        // ═══════════════════════════════════════════════════════════════
+        socket.on('remove-player', ({ playerId }, callback) => {
+            try {
+                const room = roomManager.getRoomBySocket(socket.id);
+                if (!room) return callback?.({ error: 'Not in a room' });
+
+                const mapping = roomManager.getPlayerMapping(socket.id);
+                if (mapping.playerId !== room.hostId) {
+                    return callback?.({ error: 'Only the host can go on without someone' });
+                }
+
+                const player = room.getPlayer(playerId);
+                if (player?.connected) {
+                    return callback?.({ error: `${player.name} is back` });
+                }
+
+                const left = roomManager.removePlayerFromRoom(room.code, playerId);
+                if (left) broadcastLeaving(io, roomManager, left);
+
                 callback?.({ success: true });
             } catch (err) {
                 callback?.({ error: err.message });
@@ -568,19 +604,8 @@ function setupSocketHandlers(io, roomManager) {
                         const p = r.getPlayer(playerId);
                         if (p && !p.connected) {
                             console.log(`[Timer] Removing disconnected player ${playerId} from room ${roomCode}`);
-                            const updatedRoom = roomManager.removePlayerFromRoom(roomCode, playerId);
-                            if (updatedRoom) {
-                                io.to(roomCode).emit('player-left', {
-                                    state: updatedRoom.getPublicState(),
-                                });
-                                // End game if not enough players
-                                if (updatedRoom.phase !== PHASES.LOBBY && updatedRoom.players.length < 5) {
-                                    updatedRoom.resetForNewGame();
-                                    io.to(roomCode).emit('returned-to-lobby', {
-                                        state: updatedRoom.getPublicState(),
-                                    });
-                                }
-                            }
+                            const left = roomManager.removePlayerFromRoom(roomCode, playerId);
+                            if (left) broadcastLeaving(io, roomManager, left);
                         }
                     }
                 }, timeoutMs);
@@ -593,15 +618,15 @@ function setupSocketHandlers(io, roomManager) {
         // ═══════════════════════════════════════════════════════════════
         //  Reconnect
         // ═══════════════════════════════════════════════════════════════
-        socket.on('reconnect-player', ({ roomCode, playerId }, callback) => {
+        socket.on('reconnect-player', ({ roomCode, playerId, token }, callback) => {
             try {
+                const room = roomManager.reconnectPlayer(socket.id, roomCode.toUpperCase(), playerId, token);
+                if (!room) return callback?.({ error: 'Your seat is no longer available' });
+
                 if (roomManager.disconnectTimers && roomManager.disconnectTimers.has(playerId)) {
                     clearTimeout(roomManager.disconnectTimers.get(playerId));
                     roomManager.disconnectTimers.delete(playerId);
                 }
-
-                const room = roomManager.reconnectPlayer(socket.id, roomCode.toUpperCase(), playerId);
-                if (!room) return callback?.({ error: 'Room not found' });
 
                 socket.join(room.code);
 
@@ -618,6 +643,7 @@ function setupSocketHandlers(io, roomManager) {
                     success: true,
                     state: room.getPublicState(),
                     roleInfo,
+                    reveal: room.phase === PHASES.GAME_OVER ? room.getFullReveal() : null,
                 });
             } catch (err) {
                 callback?.({ error: err.message });

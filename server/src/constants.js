@@ -1,3 +1,6 @@
+// Fewer players than this cannot play
+const MIN_PLAYERS = 5;
+
 // ─── Player Distribution ──────────────────────────────────────────────
 // Maps total player count → { good, evil }
 const PLAYER_DISTRIBUTION = {
@@ -74,6 +77,7 @@ const PHASES = {
 };
 
 module.exports = {
+  MIN_PLAYERS,
   PLAYER_DISTRIBUTION,
   QUEST_TEAM_SIZES,
   TWO_FAIL_QUEST_INDEX,

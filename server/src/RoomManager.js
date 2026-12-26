@@ -85,11 +85,14 @@ class RoomManager {
         return { room, removed: false, roomCode: mapping.roomCode, playerId: mapping.playerId };
     }
 
+    // Someone gives up their seat for good. Returns the room, their name and what it means for the game
+    // (see Room.playerLeaves()), or null if there is nobody left to tell
     removePlayerFromRoom(roomCode, playerId) {
         const room = this.rooms.get(roomCode);
-        if (!room) return null;
+        const player = room?.getPlayer(playerId);
+        if (!player || player.gone) return null;
 
-        room.removePlayer(playerId);
+        const outcome = room.playerLeaves(playerId);
 
         // Remove from map if they happen to be mapped somehow
         for (const [sId, mapping] of this.playerRoomMap.entries()) {
@@ -99,37 +102,23 @@ class RoomManager {
             }
         }
 
-        if (room.players.length === 0) {
+        // Nobody is left, or only players who have left but are still shown at the end of the game
+        if (room.players.every(p => p.gone)) {
+            if (this.deletionTimers.has(roomCode)) {
+                clearTimeout(this.deletionTimers.get(roomCode));
+                this.deletionTimers.delete(roomCode);
+            }
             this.rooms.delete(roomCode);
             return null;
         }
-        return room;
+        return { room, name: player.name, outcome };
     }
 
     explicitLeaveRoom(socketId) {
         const mapping = this.playerRoomMap.get(socketId);
         if (!mapping) return null;
-
-        const room = this.rooms.get(mapping.roomCode);
-        if (!room) {
-            this.playerRoomMap.delete(socketId);
-            return null;
-        }
-
-        room.removePlayer(mapping.playerId);
         this.playerRoomMap.delete(socketId);
-
-        // Check if room is empty
-        if (room.players.length === 0) {
-            if (this.deletionTimers.has(mapping.roomCode)) {
-                clearTimeout(this.deletionTimers.get(mapping.roomCode));
-                this.deletionTimers.delete(mapping.roomCode);
-            }
-            this.rooms.delete(mapping.roomCode);
-            return { room: null, removed: true, roomCode: mapping.roomCode };
-        }
-
-        return { room, removed: true, roomCode: mapping.roomCode, playerId: mapping.playerId };
+        return { roomCode: mapping.roomCode, left: this.removePlayerFromRoom(mapping.roomCode, mapping.playerId) };
     }
 
     getRoom(code) {
@@ -146,8 +135,11 @@ class RoomManager {
         return this.playerRoomMap.get(socketId);
     }
 
-    // Reconnection: update socketId for a player
-    reconnectPlayer(newSocketId, roomCode, playerId) {
+    // Reconnection: update socketId for a player. Returns null unless the token fits the seat.
+    reconnectPlayer(newSocketId, roomCode, playerId, token) {
+        const room = this.rooms.get(roomCode);
+        if (!room || !room.ownsSeat(playerId, token)) return null;
+
         // Remove old mappings for this playerId in the same room
         for (const [sId, mapping] of this.playerRoomMap.entries()) {
             if (mapping.roomCode === roomCode && mapping.playerId === playerId) {
@@ -156,17 +148,12 @@ class RoomManager {
             }
         }
         this.playerRoomMap.set(newSocketId, { roomCode, playerId });
+        room.getPlayer(playerId).connected = true;
 
-        const room = this.rooms.get(roomCode);
-        if (room) {
-            const player = room.getPlayer(playerId);
-            if (player) player.connected = true;
-
-            // Cancel deletion timer since someone connected
-            if (this.deletionTimers.has(roomCode)) {
-                clearTimeout(this.deletionTimers.get(roomCode));
-                this.deletionTimers.delete(roomCode);
-            }
+        // Cancel deletion timer since someone connected
+        if (this.deletionTimers.has(roomCode)) {
+            clearTimeout(this.deletionTimers.get(roomCode));
+            this.deletionTimers.delete(roomCode);
         }
 
         return room;
