@@ -29,7 +29,7 @@ export default function GameOver() {
             color: role.team === 'good' ? '#1f86d6' : '#8c1747',
             inside: <Figure role={role.key} />,
             note: ROLES[role.key].short || ROLES[role.key].name,
-            className: 'face',
+            className: 'known',
         };
     };
 

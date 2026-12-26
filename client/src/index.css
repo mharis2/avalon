@@ -168,8 +168,15 @@ button:disabled {
     stroke-linejoin: round;
 }
 
+/* The badge of a character, see lake/Figure.jsx */
 .figure {
     display: block;
+    border-radius: 50%;
+    background: #fff3c9;
+}
+
+.figure.evil {
+    background: #ff8f6b;
 }
 
 /* ─── Buttons ──────────────────────────────────────────────────────── */
@@ -382,15 +389,9 @@ button:disabled {
     opacity: .6;
 }
 
-/* A character that shows its face */
-.drop.face .skin {
-    overflow: hidden;
-    place-items: end center;
-}
-
-.drop.face .figure {
-    width: 88%;
-    margin-bottom: -10%;
+/* A player whose character is known. The rim of the drop keeps the color of the side */
+.drop.known .figure {
+    width: 80%;
     animation: pop .5s var(--settle);
 }
 

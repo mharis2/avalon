@@ -52,8 +52,8 @@ export default function RulesDrawer({ onClose }) {
                 <h3>Characters</h3>
                 <ul className="characters">
                     {Object.entries(ROLES).map(([key, { name, team, line }]) => (
-                        <li key={key} className={team}>
-                            <span className="face"><Figure role={key} /></span>
+                        <li key={key}>
+                            <Figure role={key} />
                             <p><b>{name}</b> ({team === 'good' ? 'Good' : 'Evil'})<br />{line}</p>
                         </li>
                     ))}

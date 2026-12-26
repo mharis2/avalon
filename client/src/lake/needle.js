@@ -4,7 +4,7 @@ const PULL = 90; // how hard it turns to the one it points at
 const DRAG = 8;
 const DRIFT = 0.55; // how fast it wanders while nobody is chosen
 
-// The Assassin's sword lies on the water like the needle of a compass. It drifts around the ring until somebody is
+// The Assassin's dagger lies on the water like the needle of a compass. It drifts around the ring until somebody is
 // chosen, and then swings to them. Hand it to lake.add().
 export default class Needle {
     constructor(element) {

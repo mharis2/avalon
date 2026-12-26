@@ -1,6 +1,6 @@
 import React from 'react';
-import { FIGURES } from './figures';
-import { BROKEN_SWORD, DRESS, RUST, STEEL, WHOLE_SWORD } from './paint';
+import { DAGGER, FIGURES } from './figures';
+import { BROKEN_SWORD, RUST, sideOf, STEEL, TINTS, WHOLE_SWORD } from './paint';
 
 const Shapes = ({ shapes, colors }) => shapes.map(([key, d, mirrored], i) => (
     <React.Fragment key={i}>
@@ -9,11 +9,20 @@ const Shapes = ({ shapes, colors }) => shapes.map(([key, d, mirrored], i) => (
     </React.Fragment>
 ));
 
-// The face of a character
+// The symbol of a character on a round badge
 export default function Figure({ role }) {
     return (
-        <svg className="figure" viewBox="0 -8 200 248" aria-hidden="true">
-            <Shapes shapes={FIGURES[role]} colors={DRESS[role]} />
+        <svg className={`figure ${sideOf(role)}`} viewBox="-34 -34 268 268" aria-hidden="true">
+            <g><Shapes shapes={FIGURES[role]} colors={TINTS[role]} /></g>
+        </svg>
+    );
+}
+
+// The Assassin's dagger, with the point up
+export function Dagger() {
+    return (
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+            <g transform="rotate(180 100 100)"><Shapes shapes={DAGGER} colors={TINTS.assassin} /></g>
         </svg>
     );
 }

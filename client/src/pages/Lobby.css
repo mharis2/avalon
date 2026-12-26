@@ -25,41 +25,28 @@
     line-height: 1;
 }
 
-.roles .face {
-    display: grid;
-    place-items: end center;
-    width: 52px;
-    height: 52px;
-    margin: 0 auto 5px;
-    border-radius: 50%;
-    overflow: hidden;
-    background: #5fbfc4;
-    transform: scale(.78);
-    transition: transform .4s cubic-bezier(.3, 1.9, .5, 1), background .3s;
-}
-
 .roles .figure {
-    width: 86%;
-    margin-bottom: -6px;
-    opacity: .4;
+    width: 52px;
+    max-width: calc(100% - 8px); /* room for the ring */
+    margin: 0 auto 5px;
+    transition: transform .4s cubic-bezier(.3, 1.9, .5, 1), background .3s;
 }
 
 .roles .on {
     font-weight: 700;
 }
 
-.roles .on .face {
-    background: #fff3c9;
-    box-shadow: 0 0 0 3px #fff;
-    transform: none;
-}
-
-.roles .evil.on .face {
-    background: #ff8f6b;
-}
-
 .roles .on .figure {
-    opacity: 1;
+    box-shadow: 0 0 0 3px #fff;
+}
+
+.roles button:not(.on) .figure {
+    background: #5fbfc4;
+    transform: scale(.78);
+}
+
+.roles button:not(.on) .figure g {
+    opacity: .4;
 }
 
 /* Always two lines high, or the players would jump whenever the text changes */
@@ -80,6 +67,6 @@
 
 @container (max-height: 690px) {
     .room-code b { font-size: 34px; }
-    .roles .face { width: 44px; height: 44px; }
+    .roles .figure { width: 44px; }
     .lobby .note { font-size: 15px; }
 }

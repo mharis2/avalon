@@ -61,21 +61,6 @@
     margin: 0;
 }
 
-.characters .face {
-    display: grid;
-    place-items: end center;
-    width: 52px;
-    height: 52px;
-    border-radius: 50%;
-    overflow: hidden;
-    background: #ffe7a3;
-}
-
-.characters .evil .face {
-    background: #ff9a7a;
-}
-
 .characters .figure {
-    width: 86%;
-    margin-bottom: -6px;
+    width: 52px;
 }

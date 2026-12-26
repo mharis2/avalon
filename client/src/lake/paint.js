@@ -2,7 +2,7 @@ import { FIGURES, SWORD } from './figures';
 import { TAU } from './shared';
 
 /*
- * The still part of every card: a figure or a sword standing at the water's edge.
+ * The still part of every card: a symbol or a sword standing at the water's edge.
  * Each picture is drawn once and kept. reflection.js adds the moving water below it.
  */
 
@@ -15,18 +15,19 @@ export const CARD = {
 };
 
 // The keys are explained in figures.js
-const GOOD = { a: '#1f86d6', b: '#0e4f96', c: '#ffc63d', d: '#06283d', l: '#c5f1ea', w: '#ffffff', s: '#ffd6b8', g: '#ff6b57' };
-const EVIL = { a: '#cf2a55', b: '#701144', c: '#ff9a3d', d: '#1f0524', l: '#dcb6cd', w: '#ffffff', s: '#fbd0ba', g: '#ffe45c' };
+// They have to stand out from the badge and from the sun on the card, which is yellow for Good and orange for Evil
+const GOOD = { c: '#ffc63d', e: '#e8951c', l: '#c5f1ea', w: '#ffffff', g: '#ff6b57' };
+const EVIL = { a: '#cf2a55', b: '#5a1550', d: '#2a0b38', l: '#c9b2da', w: '#ffffff', g: '#ffe45c' };
 
-export const DRESS = {
-    merlin: { ...GOOD, g: '#0f8fb0' },
-    percival: { ...GOOD, a: '#ff7d5c', b: '#0f7f92' },
+export const TINTS = {
+    merlin: { ...GOOD, a: '#2f6fe0', b: '#1c3f9e', d: '#122a6e' },
+    percival: { ...GOOD, a: '#c8234f', b: '#a85a10', c: '#f7ac25', e: '#d67f14', l: '#ffe9a0', g: '#8f1238' },
     loyalServant: { ...GOOD, a: '#17a5a3', b: '#0b6672' },
     assassin: EVIL,
-    morgana: { ...EVIL, a: '#9a2c94', d: '#3a0b4a' },
-    mordred: { ...EVIL, l: '#7a4a78', b: '#43154a' },
-    oberon: { ...EVIL, a: '#38a36b', b: '#14564c', c: '#d9905a', s: '#c9f0c2', l: '#eafff0' },
-    minion: { ...EVIL, a: '#e0583a', b: '#8c2230', l: '#fff0d4' },
+    morgana: { ...EVIL, a: '#a02fa8', b: '#6a1a7c', c: '#8a4a2a', l: '#f2dcf3' },
+    mordred: { ...EVIL, b: '#54246e', c: '#7b4a96', d: '#210830', l: '#a57cc2' },
+    oberon: { ...EVIL, a: '#38b377', b: '#14705c', c: '#5a2a58', d: '#0c3b33', l: '#b9f0c4', s: '#efffe6' },
+    minion: { ...EVIL, b: '#6d5486', e: '#8a4a2a', l: '#a78fbf', w: '#e9def2' },
 };
 
 export const STEEL = { w: '#ffffff', l: '#a9e3ee', c: '#ffc63d', a: '#0e4f96', g: '#ff6b57' };
@@ -128,9 +129,9 @@ export function picture(kind) {
             c.scale(1.1, 1.1);
             drawShapes(c, BROKEN_SWORD, RUST);
         } else {
-            c.translate(30, -4.8);
+            c.translate(30, CARD.shore - 180);
             c.scale(0.9, 0.9);
-            drawShapes(c, FIGURES[kind], DRESS[kind]);
+            drawShapes(c, FIGURES[kind], TINTS[kind]);
         }
     }
     pictures[kind] = canvas;

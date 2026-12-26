@@ -17,9 +17,9 @@
 /* --length and --reach (from the middle to the one it points at) come from lake/needle.js */
 .needle svg {
     position: absolute;
-    left: calc(var(--length) / -4);
+    left: calc(var(--length) / -2);
     top: calc(var(--length) / -2);
-    width: calc(var(--length) / 2);
+    width: var(--length);
     height: var(--length);
     filter: drop-shadow(0 5px 6px rgba(20, 0, 30, .45));
 }

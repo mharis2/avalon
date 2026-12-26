@@ -90,17 +90,17 @@ export default function Lobby() {
                 <div className="roles">
                     {OPTIONAL_ROLES.map((key) => {
                         const on = Boolean(enabledRoles[key]);
-                        const { name, team } = ROLES[key];
+                        const { name } = ROLES[key];
                         return (
                             <button
                                 key={key}
                                 type="button"
-                                className={`${team} ${on ? 'on' : ''}`}
+                                className={on ? 'on' : undefined}
                                 aria-pressed={isHost ? on : undefined}
                                 aria-label={`${name}, ${on ? 'in the game' : 'not in the game'}`}
                                 onClick={() => tapRole(key)}
                             >
-                                <span className="face"><Figure role={key} /></span>
+                                <Figure role={key} />
                                 {name}
                             </button>
                         );

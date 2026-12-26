@@ -4,7 +4,7 @@ title: Game board
 cluster: screens
 universe: live
 status: verified
-verified_at: 2026-12-26, on top of commit 718446b
+verified_at: 2026-12-26, on top of commit 0159d29
 entity: client/src/components/GameBoard.jsx
 description: The screens of a running game, from choosing a team to the winner, and why some of them run behind the server
 ---
@@ -24,7 +24,7 @@ The first match in this order wins:
 | When | Screen |
 |---|---|
 | `showingResult` is `'vote'` | [VoteResult.jsx](../../../client/src/components/VoteResult.jsx): the votes come up one by one |
-| `showingResult` is `'strike'` | [Assassination.jsx](../../../client/src/components/Assassination.jsx): the sword strikes, and the truth comes out |
+| `showingResult` is `'strike'` | [Assassination.jsx](../../../client/src/components/Assassination.jsx): the dagger strikes, and the truth comes out |
 | `TEAM_PROPOSAL` | [TeamProposal.jsx](../../../client/src/components/TeamProposal.jsx): the leader draws players together, the others wait |
 | `VOTING` | [VotingPhase.jsx](../../../client/src/components/VotingPhase.jsx) |
 | `QUEST` | [QuestPhase.jsx](../../../client/src/components/QuestPhase.jsx): two cards for the team, a waiting screen for the others |

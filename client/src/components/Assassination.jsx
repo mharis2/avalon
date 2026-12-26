@@ -3,7 +3,7 @@ import { useGame } from '../context/GameContext';
 import { titled } from '../game/rules';
 import useTimeline, { HEARTBEATS } from '../game/useTimeline';
 import lake from '../lake/engine';
-import Figure, { Sword } from '../lake/Figure';
+import Figure, { Dagger } from '../lake/Figure';
 import Needle from '../lake/needle';
 import Players from '../lake/Players';
 import { buzz } from '../lake/shared';
@@ -14,7 +14,7 @@ import TopBar from './TopBar';
 import './Assassination.css';
 
 // The strike plays on this phone only. The game is already over on the server.
-const STAB = 900; // until then the sword swings to the one who was chosen
+const STAB = 900; // until then the dagger swings to the one who was chosen
 const TRUTH = 2700;
 const END = 5000;
 
@@ -25,7 +25,7 @@ export default function Assassination() {
     const needle = useRef(null);
     useMood('dusk');
 
-    const sword = useCallback((element) => {
+    const dagger = useCallback((element) => {
         if (element) needle.current = new Needle(element);
     }, []);
     useLayoutEffect(() => lake.add(needle.current), []);
@@ -64,12 +64,12 @@ export default function Assassination() {
     const show = ({ id }) => {
         if (truth) {
             if (id !== target) return { scale: 0.69 };
-            return { color: role.team === 'good' ? '#1f86d6' : '#8c1747', inside: <Figure role={role.key} />, className: 'face truth', large: true };
+            return { color: role.team === 'good' ? '#1f86d6' : '#8c1747', inside: <Figure role={role.key} />, className: 'known truth', large: true };
         }
         if (id === target) return { scale: stage === 'stab' ? 0.83 : 1.2, className: 'target' };
         return { scale: target ? 0.93 : 1, ...(allies.includes(id) && { note: 'Evil', className: 'ally' }) };
     };
-    const laySword = ({ x, y, r, seatOf }) => {
+    const layDagger = ({ x, y, r, seatOf }) => {
         const rim = Math.min(...players.map(({ id }) => Math.hypot(seatOf(id).x - x, seatOf(id).y - y)));
         if (!truth) needle.current.lay({ x, y }, target && seatOf(target), rim - r);
     };
@@ -95,7 +95,7 @@ export default function Assassination() {
                 <p>{text}</p>
             </div>
             {/* Before the players, so it is there when they are first seated and it gets its place */}
-            <div className={`needle ${stage}`} ref={sword}><Sword colors={{ a: '#701144' }} /></div>
+            <div className={`needle ${stage}`} ref={dagger}><Dagger /></div>
             <Players
                 tall
                 crown={null}
@@ -103,7 +103,7 @@ export default function Assassination() {
                 onPick={isAssassin && !acted && !result ? pick : undefined}
                 canPick={(p) => p.id !== playerId && !allies.includes(p.id)}
                 show={show}
-                onArrange={laySword}
+                onArrange={layDagger}
             />
             <div className="end">
                 {!result && isAssassin && (

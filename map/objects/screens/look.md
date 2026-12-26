@@ -4,7 +4,7 @@ title: Look
 cluster: screens
 universe: live
 status: verified
-verified_at: 2026-12-26, on top of commit 718446b
+verified_at: 2026-12-26, on top of commit 0159d29
 entity: client/src/index.css
 description: The Living lake style, with its colors, type, shared classes, screen sizes, and what keeps it smooth
 ---
@@ -34,6 +34,7 @@ The color of the water tells which part of the game this is. The colors are in `
 
 - **Text turns light or dark by itself.** A mood with `pale: true` gives `.lake` the class `pale`, which switches `--ink` from dark to light. The engine does that once a flood has spread for about a third of the screen's height, not at the moment it starts.
 - The few other colors are in `:root` in [index.css](../../../client/src/index.css). A color that is drawn on a canvas is written again in JavaScript, because a canvas cannot read CSS variables: the votes in VoteResult.jsx, the splashes in QuestReveal.jsx, and blue for Good and dark red for Evil in Assassination.jsx and GameOver.jsx.
+- **The badge of a character** is pale yellow for Good and coral for Evil on every screen, close to the sun on their cards, so that one set of symbol colors works on both. It is `.figure` in index.css.
 
 ### Type
 

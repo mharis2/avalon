@@ -4,7 +4,7 @@ title: Lake
 cluster: screens
 universe: live
 status: verified
-verified_at: 2026-12-26, on top of commit 718446b
+verified_at: 2026-12-26, on top of commit 0159d29
 entity: client/src/lake/engine.js
 description: Everything that is drawn on every frame, which is the water, the players as drops, the cards and the splashes
 ---
@@ -26,8 +26,8 @@ The lake goes on living while React swaps one screen for the next. That is why p
 | [seating.js](../../../client/src/lake/seating.js) | where the players sit. Only numbers, nothing is drawn |
 | [Players.jsx](../../../client/src/lake/Players.jsx) | the ring of players as buttons with names, and their colors |
 | [Card.jsx](../../../client/src/lake/Card.jsx), [reflection.js](../../../client/src/lake/reflection.js), [paint.js](../../../client/src/lake/paint.js) | a card: the element, its moving water, and its still picture, which is drawn once and kept |
-| [figures.js](../../../client/src/lake/figures.js), [Figure.jsx](../../../client/src/lake/Figure.jsx) | the eight characters and the sword, as shapes |
-| [splash.js](../../../client/src/lake/splash.js), [needle.js](../../../client/src/lake/needle.js), [island.js](../../../client/src/lake/island.js) | drops in the air, the Assassin's sword, and the castle on the home screen |
+| [figures.js](../../../client/src/lake/figures.js), [Figure.jsx](../../../client/src/lake/Figure.jsx) | the symbols of the eight characters, the Assassin's dagger and the swords, as shapes |
+| [splash.js](../../../client/src/lake/splash.js), [needle.js](../../../client/src/lake/needle.js), [island.js](../../../client/src/lake/island.js) | drops in the air, how the Assassin's dagger turns, and the castle on the home screen |
 | [Lake.jsx](../../../client/src/lake/Lake.jsx), [useMood.js](../../../client/src/lake/useMood.js), [shared.js](../../../client/src/lake/shared.js) | the two canvases around all screens, the color a screen starts with, and small helpers |
 
 What a screen can do:
@@ -59,5 +59,6 @@ Things to know before changing it:
   - A larger number or a longer word in the middle of the ring: `center` in [Lobby.jsx](../../../client/src/pages/Lobby.jsx), [Countdown.jsx](../../../client/src/components/Countdown.jsx) or [GameOver.jsx](../../../client/src/components/GameOver.jsx). The seats keep clear of the size given there, not of what is really shown.
   - More than ten players: `COLORS` in Players.jsx has ten, and `MAX_DROPS` in water.js is ten and one for the team.
   - Something new that moves: give it `draw(seconds, dt)` and `busy`, and hand it to `lake.add()`, which returns the function that removes it.
-  - Something that gets its place from `onArrange`, like the sword: put it before `<Players>`, or it does not exist yet when the places arrive.
+  - Something that gets its place from `onArrange`, like the dagger: put it before `<Players>`, or it does not exist yet when the places arrive.
+  - The symbol of a character: it is seen standing on the water of a card and on a round badge, which cuts off the corners. Look at it on both, and at the smallest badges, on the winner screen with ten players. The dagger at the assassination is the one from the Assassin's card without the blood, `DAGGER`.
 - **Does not hit:** the server, or the pace of the game.
