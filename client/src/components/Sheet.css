@@ -1,0 +1,99 @@
+.sheet {
+    width: 100%;
+    max-width: 560px;
+    max-height: 88%;
+    margin: auto auto 0;
+    padding: 0;
+    border: 0;
+    border-radius: 34px 34px 0 0;
+    background: #effcf8;
+    color: var(--deep);
+    overflow: auto;
+    overscroll-behavior: contain;
+    animation: sheet-up .42s cubic-bezier(.2, 1.15, .4, 1);
+}
+
+.sheet::backdrop {
+    background: rgba(3, 30, 50, .5);
+    animation: appear .25s;
+}
+
+.sheet.leaving {
+    transform: translateY(100%);
+    transition: transform .22s ease-in; /* SLIDE_MS in Sheet.jsx */
+}
+
+.sheet.leaving::backdrop {
+    opacity: 0;
+    transition: opacity .22s;
+}
+
+@keyframes sheet-up {
+    0% { transform: translateY(100%); }
+}
+
+.sheet-body {
+    padding: 26px 22px max(20px, env(safe-area-inset-bottom));
+    text-align: center;
+    outline: 0;
+}
+
+/* Always within reach, also when the text is longer than the screen */
+.sheet-close {
+    position: sticky;
+    bottom: 0;
+    margin-top: -20px;
+    padding: 20px 22px max(20px, env(safe-area-inset-bottom));
+    background: linear-gradient(rgba(239, 252, 248, 0), #effcf8 26px);
+}
+
+.sheet-body:has(+ .sheet-close) {
+    padding-bottom: 16px;
+}
+
+.sheet h2 {
+    margin-bottom: 8px;
+    font-size: 32px;
+}
+
+.sheet p + p {
+    margin-top: 8px;
+}
+
+.lake .sheet .btn {
+    min-height: 50px;
+    background: var(--deep);
+    color: #fff;
+    font-size: 21px;
+}
+
+.lake .sheet .btn.red {
+    background: #d61d50;
+}
+
+.lake .sheet .btn.quiet {
+    background: #cdeee7;
+    color: var(--deep);
+}
+
+.sheet-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.sheet-pair + .btn {
+    margin-top: 12px;
+}
+
+.sheet-list {
+    display: grid;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.sheet-card {
+    width: min(200px, 52%, 25cqh);
+    margin: 0 auto 12px;
+}

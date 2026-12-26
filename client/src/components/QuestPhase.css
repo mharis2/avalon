@@ -1,103 +1,53 @@
-.quest-phase {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-lg);
+.hand {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    width: 100%;
+    max-width: 420px;
+    margin: auto 0;
 }
 
-.quest-cards {
-    display: flex;
-    gap: var(--space-xl);
+.hand button {
+    display: grid;
+    justify-items: center;
+    transition: transform .45s var(--settle), opacity .3s;
 }
 
-.quest-card {
-    width: 130px;
-    height: 180px;
-    border-radius: var(--radius-lg);
-    border: 2px solid var(--border-medium);
-    background: var(--bg-card);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-md);
-    cursor: pointer;
-    transition: all var(--transition-base);
-    font-family: var(--font-body);
-    color: var(--text-primary);
+.hand .card {
+    width: min(100%, 29cqh);
+    box-shadow: 0 0 0 4px #eafcff, 0 12px 30px rgba(3, 20, 50, .4);
 }
 
-.quest-card:hover {
-    transform: translateY(-4px);
+.hand b {
+    margin-top: 14px;
+    font: 400 24px/1 var(--heading);
 }
 
-.quest-card-success {
-    border-color: rgba(79, 140, 255, 0.3);
+.hand.chosen button {
+    transform: scale(.88);
+    opacity: .5;
 }
 
-.quest-card-success:hover {
-    background: var(--good-bg);
-    border-color: var(--good-primary);
-    box-shadow: var(--shadow-glow-good);
+.hand .up,
+.hand.chosen .up {
+    transform: translateY(-10px) scale(1.05);
+    opacity: 1;
 }
 
-.quest-card-fail {
-    border-color: rgba(255, 79, 109, 0.3);
+/* The played card goes under. QuestPhase.jsx waits for it (SINK_MS) */
+.sinking .hand button {
+    transition: transform .5s cubic-bezier(.6, -.3, .8, .4), opacity .15s .38s;
 }
 
-.quest-card-fail:hover {
-    background: var(--evil-bg);
-    border-color: var(--evil-primary);
-    box-shadow: var(--shadow-glow-evil);
+.sinking .hand .up {
+    transform: translateY(8cqh) scale(.1);
+    opacity: 0;
 }
 
-.quest-card-icon {
-    font-size: 2.5rem;
-    font-weight: 900;
+.hand-scene .end {
+    margin-top: 0;
 }
 
-.quest-card-success .quest-card-icon {
-    color: var(--good-primary);
-}
-
-.quest-card-fail .quest-card-icon {
-    color: var(--evil-primary);
-}
-
-.quest-card-label {
-    font-weight: 600;
-    font-size: 0.9rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-.quest-good-note {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-}
-
-.quest-team-list {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-sm);
-}
-
-.quest-team-label {
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--text-muted);
-}
-
-.quest-team-names {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--space-xs);
-}
-
-.quest-count {
-    font-size: 0.8rem;
-    color: var(--text-muted);
+@container (max-height: 480px) and (min-width: 540px) {
+    .hand .card { width: min(100%, 43cqh); }
 }

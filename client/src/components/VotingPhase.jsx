@@ -1,88 +1,58 @@
-import React, { useState } from 'react';
+import React, { useEffect } from 'react';
 import { useGame } from '../context/GameContext';
+import { people } from '../game/words';
+import lake from '../lake/engine';
+import Players from '../lake/Players';
+import useMood from '../lake/useMood';
+import Absent from './Absent';
+import Bored from './Bored';
+import Icon from './Icon';
+import QuestPath from './QuestPath';
+import Rejections from './Rejections';
+import TopBar from './TopBar';
 import './VotingPhase.css';
 
 export default function VotingPhase() {
-    const { submitVote, proposedTeam, players, playerId, votedCount, currentLeader } = useGame();
-    const [voted, setVoted] = useState(false);
-    const [isSubmitting, setIsSubmitting] = useState(false);
+    const { players, playerId, proposedTeam, currentLeader, isLeader, votedCount, acted, submitVote } = useGame();
+    useMood('day');
+    useEffect(() => {
+        if (votedCount > 1) lake.ring(lake.middle, 0.35);
+    }, [votedCount]);
 
-    const isLeader = currentLeader?.id === playerId;
-
-    const teamNames = proposedTeam.map(id => {
-        const p = players.find(pl => pl.id === id);
-        return p ? p.name : 'Unknown';
-    });
-
-    const isOnTeam = proposedTeam.includes(playerId);
-
-    const handleVote = (vote) => {
-        if (isSubmitting) return;
-        setIsSubmitting(true);
-        submitVote(vote, (res) => {
-            setIsSubmitting(false);
-            if (res?.error) {
-                alert(res.error);
-            } else {
-                setVoted(true);
-            }
-        });
-    };
-
-    // Leader auto-voted approve
-    if (isLeader) {
-        return (
-            <div className="voting-phase animate-fade-in">
-                <h3 className="gb-action-title">Voting in Progress</h3>
-                <div className="voting-team">
-                    {teamNames.map((name, i) => (
-                        <span key={i} className="voting-team-member">{name}</span>
-                    ))}
-                </div>
-                <p className="voting-leader-note">✅ Your vote auto-counted as Approve (you proposed this team)</p>
-                <div className="voting-waiting">
-                    <p className="animate-pulse">Waiting for others to vote...</p>
-                    <p className="voting-count">{votedCount} / {players.length} voted</p>
-                </div>
-            </div>
-        );
-    }
+    const names = people(players.filter((p) => proposedTeam.includes(p.id)), playerId);
+    const short = names.length < 36;
 
     return (
-        <div className="voting-phase animate-fade-in">
-            <h3 className="gb-action-title">Vote on the Proposed Team</h3>
-            <div className="voting-team">
-                {teamNames.map((name, i) => (
-                    <span key={i} className="voting-team-member">{name}</span>
-                ))}
+        <main className="scene">
+            <TopBar />
+            <QuestPath />
+            <div className="ask">
+                <h2>{short ? `Send ${names}?` : 'Send this team?'}</h2>
+                <p>{!short && `${names}. `}{isLeader ? 'You picked this team.' : `${currentLeader?.name} picked this team.`}</p>
             </div>
-            {isOnTeam && (
-                <p className="voting-on-team-note">✓ You are on this team</p>
-            )}
-
-            {!voted ? (
-                <div className="voting-buttons">
-                    <button
-                        className="btn btn-primary voting-btn"
-                        onClick={() => handleVote('approve')}
-                        disabled={isSubmitting}
-                    >
-                        {isSubmitting ? 'Submitting...' : '👍 Approve'}
-                    </button>
-                    <button
-                        className="btn btn-danger voting-btn"
-                        onClick={() => handleVote('reject')}
-                        disabled={isSubmitting}
-                    >
-                        {isSubmitting ? 'Submitting...' : '👎 Reject'}
-                    </button>
+            <Players team={proposedTeam} />
+            <div className="end">
+                {acted || isLeader ? (
+                    <>
+                        <p className="sealed" role="status">
+                            {isLeader
+                                ? 'It is your team, so your vote is approve.'
+                                : 'Your vote is under the surface until everyone has voted.'}
+                        </p>
+                        <Absent />
+                        <Bored />
+                    </>
+                ) : (
+                    <div className="ballot">
+                        <button type="button" className="yes" onClick={() => submitVote('approve')}><Icon name="check" /><span>Approve</span></button>
+                        <button type="button" className="no" onClick={() => submitVote('reject')}><Icon name="cross" /><span>Reject</span></button>
+                    </div>
+                )}
+                <div className="counts">
+                    {votedCount !== null && <p>{votedCount} of {players.length} have voted</p>}
+                    <Rejections />
                 </div>
-            ) : (
-                <div className="voting-waiting">
-                    <p className="animate-pulse">Vote submitted!</p>
-                    <p className="voting-count">{votedCount} / {players.length} voted</p>
-                </div>
-            )}
-        </div>
+            </div>
+        </main>
     );
 }

@@ -1,375 +1,291 @@
-import React, { createContext, useContext, useReducer, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useMemo, useRef } from 'react';
+import { MIN_PLAYERS } from '../game/rules';
+import { aboutLeaving } from '../game/words';
 import socket from '../socket';
 
 const GameContext = createContext(null);
 
+// ─── Our seat, kept for when the page is reloaded ─────────────────────
+const SESSION = 'avalonSession';
+
+function readSession() {
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(SESSION));
+        return saved?.roomCode && saved?.playerId ? saved : null;
+    } catch {
+        return null;
+    }
+}
+
+function saveSession({ roomCode, playerId, token }) {
+    try {
+        sessionStorage.setItem(SESSION, JSON.stringify({ roomCode, playerId, token }));
+    } catch {
+        // Storage can be blocked. Then a reload loses the seat, but the game still works
+    }
+}
+
+function forgetSession() {
+    try {
+        sessionStorage.removeItem(SESSION);
+    } catch {
+        // See saveSession
+    }
+}
+
+// ─── State ────────────────────────────────────────────────────────────
+// Cleared whenever a game starts or ends, so nothing of the last one is left
+const freshGame = {
+    roleInfo: null,
+    voteResult: null,
+    assassinationResult: null,
+    fullReveal: null,
+    // A moment that is still playing on screen after the server has moved on: 'vote' | 'strike' | null
+    showingResult: null,
+    // null means we came back in the middle and don't know yet
+    readyCount: 0,
+    votedCount: 0,
+    questSubmittedCount: 0,
+    // True once we did what this phase asks of us: voted, played a card, said we are ready
+    acted: false,
+};
+
 const initialState = {
     connected: false,
+    rejoining: false, // we have a seat, and are waiting to hear whether it is still ours
+    notice: null, // { text }: something to tell the player for a few seconds
     playerId: null,
-    playerName: null,
+    token: null, // proves to the server that this seat is ours. Never show or share it
     roomCode: null,
+    // Sent by the server, see getPublicState() in server/src/Room.js
     phase: null,
     players: [],
+    gone: [], // who left during this game: { id, name }
     hostId: null,
     enabledRoles: {},
     currentLeader: null,
     currentQuestIndex: 0,
-    currentQuestTeamSize: 0,
+    currentQuestReveal: null,
     rejectionTrack: 0,
     maxRejections: 5,
     questResults: [],
+    playerCount: 0,
     questTeamSizes: [],
     proposedTeam: [],
     voteHistory: [],
+    calledOffTeams: 0,
+    gameNumber: 0,
     winner: null,
     winReason: null,
-    roleInfo: null,
-    countdownStartTime: null,
-    // UI state
-    votes: null,
-    voteResult: null,
-    currentQuestReveal: null,
-    assassinationResult: null,
-    fullReveal: null,
-    readyCount: 0,
-    votedCount: 0,
-    questSubmittedCount: 0,
-    error: null,
-    showingResult: null, // 'vote' | 'quest' | null
     miniGameEnabled: true,
+    ...freshGame,
 };
+
+// The same turn means that what we did still counts. The phase alone does not tell, because a whole round
+// can go by while we are offline
+const turn = (s) => [s.gameNumber, s.phase, s.voteHistory.length, s.questResults.length, s.calledOffTeams].join();
 
 function reducer(state, action) {
     switch (action.type) {
-        case 'SET_CONNECTED':
-            return { ...state, connected: action.payload };
-        case 'SET_PLAYER':
-            return { ...state, playerId: action.payload.playerId, playerName: action.payload.playerName };
-        case 'SET_ROOM':
-            return { ...state, roomCode: action.payload };
-        case 'UPDATE_STATE':
-            return {
-                ...state,
-                phase: action.payload.phase,
-                players: action.payload.players || state.players,
-                hostId: action.payload.hostId || state.hostId,
-                enabledRoles: action.payload.enabledRoles || state.enabledRoles,
-                currentLeader: action.payload.currentLeader || state.currentLeader,
-                currentQuestIndex: action.payload.currentQuestIndex ?? state.currentQuestIndex,
-                currentQuestTeamSize: action.payload.currentQuestTeamSize ?? state.currentQuestTeamSize,
-                rejectionTrack: action.payload.rejectionTrack ?? state.rejectionTrack,
-                maxRejections: action.payload.maxRejections ?? state.maxRejections,
-                questResults: action.payload.questResults || state.questResults,
-                questTeamSizes: action.payload.questTeamSizes || state.questTeamSizes,
-                proposedTeam: action.payload.proposedTeam || state.proposedTeam,
-                currentQuestReveal: action.payload.currentQuestReveal ?? state.currentQuestReveal,
-                voteHistory: action.payload.voteHistory || state.voteHistory,
-                winner: action.payload.winner ?? state.winner,
-                winReason: action.payload.winReason ?? state.winReason,
-                countdownStartTime: action.payload.countdownStartTime ?? state.countdownStartTime,
-                miniGameEnabled: action.payload.miniGameEnabled ?? state.miniGameEnabled,
-            };
-        case 'SET_ROLE_INFO':
-            return { ...state, roleInfo: action.payload };
-        case 'SET_VOTES':
-            return { ...state, votes: action.payload };
-        case 'SET_VOTE_RESULT':
-            return { ...state, voteResult: action.payload, showingResult: 'vote' };
-        case 'SET_ASSASSINATION_RESULT':
-            return { ...state, assassinationResult: action.payload };
-        case 'SET_FULL_REVEAL':
-            return { ...state, fullReveal: action.payload };
-        case 'SET_READY_COUNT':
-            return { ...state, readyCount: action.payload };
-        case 'SET_VOTED_COUNT':
-            return { ...state, votedCount: action.payload };
-        case 'SET_QUEST_SUBMITTED_COUNT':
-            return { ...state, questSubmittedCount: action.payload };
-        case 'CLEAR_SHOWING_RESULT':
-            return { ...state, showingResult: null };
-        case 'SET_ERROR':
-            return { ...state, error: action.payload };
-        case 'SET_MINIGAME_ENABLED':
-            return { ...state, miniGameEnabled: action.payload };
+        case 'SET':
+            return { ...state, ...action.payload };
+        case 'UPDATE_STATE': {
+            // After leaving, an update can still be on its way to us
+            if (!state.roomCode) return state;
+            // The server always sends every field. null means empty, so it has to replace the old value
+            const next = { ...state, ...action.payload };
+            return { ...next, acted: state.acted && turn(next) === turn(state) };
+        }
         case 'RESET':
-            return {
-                ...initialState,
-                connected: state.connected,
-                miniGameEnabled: state.miniGameEnabled
-            };
+            return { ...initialState, connected: state.connected, notice: action.payload || null };
         default:
             return state;
     }
 }
 
+const start = () => ({ ...initialState, rejoining: Boolean(readSession()) });
+
 export function GameProvider({ children }) {
-    const [state, dispatch] = useReducer(reducer, initialState);
+    const [state, dispatch] = useReducer(reducer, null, start);
     const stateRef = useRef(state);
     stateRef.current = state;
 
+    // ─── What the server tells us ─────────────────────────────────────
     useEffect(() => {
-        socket.on('connect', () => {
-            dispatch({ type: 'SET_CONNECTED', payload: true });
+        const set = (payload) => dispatch({ type: 'SET', payload });
+        const update = (payload) => dispatch({ type: 'UPDATE_STATE', payload });
+        const tell = (text) => set({ notice: { text } });
+        const loseSeat = (text) => {
+            forgetSession();
+            dispatch({ type: 'RESET', payload: { text } });
+        };
 
-            // Auto-reconnect if we have old state credentials or localStorage from a swipe-out
-            let { roomCode, playerId } = stateRef.current;
+        const onConnect = () => {
+            set({ connected: true });
 
-            if (!roomCode || !playerId) {
-                try {
-                    const saved = sessionStorage.getItem('avalonSession');
-                    if (saved) {
-                        const parsed = JSON.parse(saved);
-                        if (parsed && parsed.roomCode && parsed.playerId) {
-                            roomCode = parsed.roomCode;
-                            playerId = parsed.playerId;
-                        }
-                    }
-                } catch (e) {
-                    console.error('Failed to parse localStorage session', e);
+            const { roomCode, playerId, token } = stateRef.current;
+            const seat = roomCode ? { roomCode, playerId, token } : readSession();
+            if (!seat) return;
+
+            socket.emit('reconnect-player', seat, (res) => {
+                if (!res?.success) {
+                    loseSeat('Your seat is gone. The room was closed, or you were away for too long.');
+                    return;
                 }
-            }
-
-            if (roomCode && playerId) {
-                socket.emit('reconnect-player', { roomCode, playerId }, (res) => {
-                    if (res && res.success) {
-                        dispatch({ type: 'SET_ROOM', payload: roomCode });
-                        const me = res.state.players.find(p => p.id === playerId);
-                        if (me) {
-                            dispatch({ type: 'SET_PLAYER', payload: { playerId, playerName: me.name } });
-                        }
-                        dispatch({ type: 'UPDATE_STATE', payload: res.state });
-                        if (res.roleInfo) {
-                            dispatch({ type: 'SET_ROLE_INFO', payload: res.roleInfo });
-                        }
-                        // Update stateRefs
-                        stateRef.current.roomCode = roomCode;
-                        stateRef.current.playerId = playerId;
-                    } else {
-                        // Reconnect failed (room deleted or player kicked)
-                        sessionStorage.removeItem('avalonSession');
-                        dispatch({ type: 'RESET' });
-                        dispatch({ type: 'SET_ERROR', payload: 'Room was closed due to inactivity.' });
-                    }
+                set({
+                    ...seat,
+                    rejoining: false,
+                    showingResult: null,
+                    readyCount: null,
+                    votedCount: null,
+                    questSubmittedCount: null,
+                    ...(res.roleInfo && { roleInfo: res.roleInfo }),
+                    ...(res.reveal && { fullReveal: res.reveal }),
                 });
-            }
-        });
+                update(res.state);
+            });
+        };
 
-        socket.on('disconnect', () => dispatch({ type: 'SET_CONNECTED', payload: false }));
+        const handlers = {
+            'connect': onConnect,
+            'disconnect': () => set({ connected: false }),
+            'player-joined': ({ state: s }) => update(s),
+            // outcome: only if they are gone for good. Otherwise they have just lost their connection
+            'player-left': ({ state: s, name, outcome }) => {
+                const { playerId } = stateRef.current;
+                if (playerId && !s.players.some((p) => p.id === playerId)) {
+                    loseSeat('You were away for too long, so your seat was given up.');
+                    return;
+                }
+                const text = aboutLeaving(name, outcome, s, playerId);
+                if (text) tell(text);
+                if (outcome === 'called-off') set({ votedCount: 0, questSubmittedCount: 0 });
+                update(s);
+            },
+            'roles-updated': ({ state: s }) => update(s),
+            'game-countdown': ({ state: s }) => {
+                set(freshGame);
+                update(s);
+            },
+            'role-reveal': ({ roleInfo, state: s }) => {
+                set({ roleInfo });
+                update(s);
+            },
+            'player-ready-update': ({ readyCount }) => set({ readyCount }),
+            'phase-change': ({ state: s }) => {
+                set({ showingResult: null, votedCount: 0, questSubmittedCount: 0 });
+                update(s);
+            },
+            'team-proposed': ({ state: s }) => update(s),
+            'vote-submitted': ({ votedCount }) => set({ votedCount }),
+            'vote-result': ({ state: s, ...voteResult }) => {
+                set({ voteResult, showingResult: 'vote' });
+                update(s);
+            },
+            'quest-action-submitted': ({ submittedCount }) => set({ questSubmittedCount: submittedCount }),
+            'assassination-result': ({ state: s, reveal, ...assassinationResult }) => {
+                set({ assassinationResult, fullReveal: reveal, showingResult: 'strike' });
+                update(s);
+            },
+            'game-over': ({ state: s, reveal }) => {
+                // After a strike this follows at once, while the strike has yet to play out on screen
+                set({ fullReveal: reveal, showingResult: s.winReason.startsWith('merlin') ? 'strike' : null });
+                update(s);
+            },
+            // name: who left, if that is why
+            'returned-to-lobby': ({ state: s, name }) => {
+                const { phase, playerId } = stateRef.current;
+                if (name) {
+                    const why = s.players.length < MIN_PLAYERS ? 'too few players are left' : 'there are too many characters for the rest';
+                    tell(`${name} left. The game has ended, because ${why}.`);
+                } else if (phase && phase !== 'GAME_OVER' && s.hostId !== playerId) {
+                    tell('The host ended the game.');
+                }
+                set(freshGame);
+                update(s);
+            },
+            'minigame-toggled': ({ miniGameEnabled }) => set({ miniGameEnabled }),
+        };
 
-        socket.on('player-joined', ({ state: s }) => {
-            dispatch({ type: 'UPDATE_STATE', payload: s });
-        });
-
-        socket.on('player-left', ({ state: s }) => {
-            dispatch({ type: 'UPDATE_STATE', payload: s });
-
-            // Check if WE were the player removed from the state entirely
-            const me = s.players.find(p => p.id === stateRef.current.playerId);
-            if (!me) {
-                // The server formally removed us (kicked or timeout)
-                sessionStorage.removeItem('avalonSession');
-                dispatch({ type: 'RESET' });
-                dispatch({ type: 'SET_ERROR', payload: 'You were removed from the room due to inactivity.' });
-            }
-        });
-
-        socket.on('roles-updated', ({ state: s }) => {
-            dispatch({ type: 'UPDATE_STATE', payload: s });
-        });
-
-        socket.on('game-countdown', ({ countdownStartTime, state: s }) => {
-            dispatch({ type: 'UPDATE_STATE', payload: { ...s, countdownStartTime } });
-        });
-
-        socket.on('role-reveal', ({ roleInfo, state: s }) => {
-            dispatch({ type: 'SET_ROLE_INFO', payload: roleInfo });
-            dispatch({ type: 'UPDATE_STATE', payload: s });
-        });
-
-        socket.on('player-ready-update', ({ readyCount }) => {
-            dispatch({ type: 'SET_READY_COUNT', payload: readyCount });
-        });
-
-        socket.on('phase-change', ({ state: s }) => {
-            console.log('[PHASE-CHANGE]', s.phase, { showingResultWas: stateRef.current.showingResult });
-            dispatch({ type: 'CLEAR_SHOWING_RESULT' });
-            dispatch({ type: 'UPDATE_STATE', payload: s });
-            dispatch({ type: 'SET_VOTED_COUNT', payload: 0 });
-            dispatch({ type: 'SET_QUEST_SUBMITTED_COUNT', payload: 0 });
-        });
-
-        socket.on('team-proposed', ({ state: s }) => {
-            dispatch({ type: 'UPDATE_STATE', payload: s });
-        });
-
-        socket.on('vote-submitted', ({ votedCount }) => {
-            dispatch({ type: 'SET_VOTED_COUNT', payload: votedCount });
-        });
-
-        socket.on('vote-result', (data) => {
-            dispatch({ type: 'SET_VOTES', payload: data.votes });
-            dispatch({ type: 'SET_VOTE_RESULT', payload: data });
-            dispatch({ type: 'UPDATE_STATE', payload: data.state });
-        });
-
-        socket.on('quest-action-submitted', ({ submittedCount }) => {
-            dispatch({ type: 'SET_QUEST_SUBMITTED_COUNT', payload: submittedCount });
-        });
-
-        socket.on('assassination-result', (data) => {
-            dispatch({ type: 'CLEAR_SHOWING_RESULT' });
-            dispatch({ type: 'SET_ASSASSINATION_RESULT', payload: data });
-            dispatch({ type: 'SET_FULL_REVEAL', payload: data.reveal });
-            dispatch({ type: 'UPDATE_STATE', payload: data.state });
-        });
-
-        socket.on('game-over', (data) => {
-            dispatch({ type: 'CLEAR_SHOWING_RESULT' });
-            dispatch({ type: 'SET_FULL_REVEAL', payload: data.reveal });
-            dispatch({ type: 'UPDATE_STATE', payload: data.state });
-        });
-
-        socket.on('returned-to-lobby', ({ state: s }) => {
-            dispatch({ type: 'UPDATE_STATE', payload: s });
-            dispatch({ type: 'SET_ROLE_INFO', payload: null });
-            dispatch({ type: 'SET_FULL_REVEAL', payload: null });
-            dispatch({ type: 'SET_VOTES', payload: null });
-            dispatch({ type: 'SET_VOTE_RESULT', payload: null });
-            dispatch({ type: 'SET_ASSASSINATION_RESULT', payload: null });
-            dispatch({ type: 'CLEAR_SHOWING_RESULT' });
-        });
-
-        socket.on('minigame-toggled', ({ miniGameEnabled }) => {
-            dispatch({ type: 'SET_MINIGAME_ENABLED', payload: miniGameEnabled });
-        });
-
+        for (const [event, handler] of Object.entries(handlers)) socket.on(event, handler);
+        if (socket.connected) onConnect(); // it can be faster than this effect
         return () => {
-            socket.off('connect');
-            socket.off('disconnect');
-            socket.off('player-joined');
-            socket.off('player-left');
-            socket.off('roles-updated');
-            socket.off('game-countdown');
-            socket.off('role-reveal');
-            socket.off('player-ready-update');
-            socket.off('phase-change');
-            socket.off('team-proposed');
-            socket.off('vote-submitted');
-            socket.off('vote-result');
-            socket.off('quest-action-submitted');
-            socket.off('assassination-result');
-            socket.off('game-over');
-            socket.off('returned-to-lobby');
-            socket.off('minigame-toggled');
+            for (const [event, handler] of Object.entries(handlers)) socket.off(event, handler);
         };
     }, []);
 
-    // ─── Actions ──────────────────────────────────────────────────
-    const createRoom = useCallback((playerName, cb) => {
-        socket.emit('create-room', { playerName }, (res) => {
-            if (res.success) {
-                dispatch({ type: 'SET_PLAYER', payload: { playerId: res.playerId, playerName } });
-                dispatch({ type: 'SET_ROOM', payload: res.roomCode });
+    // ─── What we tell the server ──────────────────────────────────────
+    const actions = useMemo(() => {
+        const set = (payload) => dispatch({ type: 'SET', payload });
+        const tell = (text) => set({ notice: { text } });
+
+        const send = (event, data = {}, onError) => {
+            const fail = (text) => {
+                tell(text);
+                onError?.();
+            };
+            // Socket.IO would keep it and send it before we are back in our seat
+            if (!socket.connected) return fail('No connection right now. Try again in a moment.');
+            socket.timeout(8000).emit(event, data, (lost, res) => {
+                if (lost) fail('That did not go through. Try again.');
+                else if (res?.error) fail(res.error);
+            });
+        };
+
+        // Something the game waits for. The screen changes at once, and back again if it did not work
+        const act = (event, data) => {
+            set({ acted: true });
+            send(event, data, () => set({ acted: false }));
+        };
+
+        // Waits for a server that is still waking up. onError gets the text to show in the form
+        const enter = (event, data, onError) => {
+            socket.timeout(60000).emit(event, data, (lost, res) => {
+                if (lost) return onError('The game server did not answer. Try again.');
+                if (res.error) return onError(res.error);
+                const { roomCode, playerId, token } = res;
+                saveSession(res);
+                set({ roomCode, playerId, token, notice: null });
                 dispatch({ type: 'UPDATE_STATE', payload: res.state });
-                sessionStorage.setItem('avalonSession', JSON.stringify({ roomCode: res.roomCode, playerId: res.playerId }));
-            }
-            cb?.(res);
-        });
-    }, []);
+            });
+        };
 
-    const joinRoom = useCallback((roomCode, playerName, cb) => {
-        socket.emit('join-room', { roomCode, playerName }, (res) => {
-            if (res.success) {
-                dispatch({ type: 'SET_PLAYER', payload: { playerId: res.playerId, playerName } });
-                dispatch({ type: 'SET_ROOM', payload: res.roomCode });
-                dispatch({ type: 'UPDATE_STATE', payload: res.state });
-                sessionStorage.setItem('avalonSession', JSON.stringify({ roomCode: res.roomCode, playerId: res.playerId }));
-            }
-            cb?.(res);
-        });
-    }, []);
+        return {
+            createRoom: (playerName, onError) => enter('create-room', { playerName }, onError),
+            joinRoom: (roomCode, playerName, onError) => enter('join-room', { roomCode, playerName }, onError),
+            leaveRoom: () => {
+                forgetSession();
+                socket.emit('leave-room', {}, () => { });
+                dispatch({ type: 'RESET' });
+            },
 
-    const toggleRole = useCallback((roleKey) => {
-        socket.emit('toggle-role', { roleKey }, () => { });
-    }, []);
+            playerReady: () => act('player-ready'),
+            proposeTeam: (team) => act('propose-team', { team }),
+            submitVote: (vote) => act('submit-vote', { vote }),
+            submitQuestAction: (action) => act('submit-quest-action', { action }),
+            assassinate: (targetId) => act('assassinate', { targetId }),
 
-    const startGame = useCallback((cb) => {
-        socket.emit('start-game', {}, (res) => cb?.(res));
-    }, []);
+            // Host only
+            toggleRole: (roleKey) => send('toggle-role', { roleKey }),
+            startGame: () => send('start-game'),
+            restartGame: () => send('restart-game'),
+            returnToLobby: () => send('return-to-lobby'),
+            endGame: () => send('end-game'),
+            removePlayer: (playerId) => send('remove-player', { playerId }),
+            toggleMiniGame: () => send('toggle-minigame'),
 
-    const playerReady = useCallback(() => {
-        socket.emit('player-ready', {}, () => { });
-    }, []);
-
-    const proposeTeam = useCallback((team, cb) => {
-        socket.emit('propose-team', { team }, (res) => cb?.(res));
-    }, []);
-
-    const submitVote = useCallback((vote, cb) => {
-        socket.emit('submit-vote', { vote }, (res) => cb?.(res));
-    }, []);
-
-    const submitQuestAction = useCallback((action, cb) => {
-        socket.emit('submit-quest-action', { action }, (res) => cb?.(res));
-    }, []);
-
-    const assassinate = useCallback((targetId, cb) => {
-        socket.emit('assassinate', { targetId }, (res) => cb?.(res));
-    }, []);
-
-    const returnToLobby = useCallback((cb) => {
-        socket.emit('return-to-lobby', {}, (res) => cb?.(res));
-    }, []);
-
-    const endGame = useCallback((cb) => {
-        socket.emit('end-game', {}, (res) => cb?.(res));
-    }, []);
-
-    const restartGame = useCallback((cb) => {
-        socket.emit('restart-game', {}, (res) => cb?.(res));
-    }, []);
-
-    const leaveRoom = useCallback((cb) => {
-        // Optimistically clean up local state so we don't get stuck if the connection drops
-        sessionStorage.removeItem('avalonSession');
-        stateRef.current.roomCode = null;
-        stateRef.current.playerId = null;
-        dispatch({ type: 'RESET' });
-
-        socket.emit('leave-room', {}, (res) => {
-            cb?.(res);
-        });
-    }, []);
-
-    const clearShowingResult = useCallback(() => {
-        dispatch({ type: 'CLEAR_SHOWING_RESULT' });
-    }, []);
-
-    const toggleMiniGame = useCallback((cb) => {
-        socket.emit('toggle-minigame', {}, (res) => cb?.(res));
+            tell,
+            clearNotice: () => set({ notice: null }),
+            clearShowingResult: () => set({ showingResult: null }),
+        };
     }, []);
 
     const value = {
         ...state,
-        createRoom,
-        joinRoom,
-        toggleRole,
-        startGame,
-        playerReady,
-        proposeTeam,
-        submitVote,
-        submitQuestAction,
-        assassinate,
-        returnToLobby,
-        endGame,
-        restartGame,
-        leaveRoom,
-        clearShowingResult,
-        toggleMiniGame,
-        isHost: state.playerId === state.hostId,
+        ...actions,
+        isHost: state.playerId !== null && state.playerId === state.hostId,
         isLeader: state.currentLeader?.id === state.playerId,
-        myTeam: state.roleInfo?.team,
-        isOnQuestTeam: state.proposedTeam?.includes(state.playerId),
+        isOnQuestTeam: state.proposedTeam.includes(state.playerId),
     };
 
     return <GameContext.Provider value={value}>{children}</GameContext.Provider>;

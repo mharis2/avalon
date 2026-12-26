@@ -1,112 +1,29 @@
-.role-reveal-card {
-    max-width: 480px;
-    width: 100%;
-    padding: var(--space-2xl);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-lg);
-    text-align: center;
+.mirror {
+    flex: 0 1 auto; /* on a very small phone it gives way when there is more to say below it */
+    min-height: 0;
+    height: min(50cqh, 118cqw);
+    aspect-ratio: 240 / 368;
+    margin-top: min(2cqh, 16px);
+    border-radius: 999px;
+    box-shadow: 0 0 0 5px #eafcff, 0 0 0 9px rgba(255, 255, 255, .28), 0 22px 50px rgba(3, 20, 50, .45);
+    transition: transform .4s cubic-bezier(.3, 1.9, .5, 1);
 }
 
-.role-reveal-good {
-    border-color: rgba(79, 140, 255, 0.2);
-    box-shadow: var(--shadow-glow-good);
+.mirror:active {
+    transform: scale(1.03, .95);
 }
 
-.role-reveal-evil {
-    border-color: rgba(255, 79, 109, 0.2);
-    box-shadow: var(--shadow-glow-evil);
+.role .ask {
+    margin-block: auto;
+    padding-top: 12px;
+    animation: rise .5s .1s both;
 }
 
-.role-reveal-icon {
-    font-size: 4rem;
-    animation: float 3s ease-in-out infinite;
+.role .end {
+    flex: 1;
 }
 
-.role-reveal-name {
-    font-size: 2.2rem;
-    background: linear-gradient(135deg, var(--text-accent), var(--text-secondary));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-}
-
-.role-reveal-good .role-reveal-name {
-    background: linear-gradient(135deg, var(--good-primary), #88bbff);
-    -webkit-background-clip: text;
-    background-clip: text;
-}
-
-.role-reveal-evil .role-reveal-name {
-    background: linear-gradient(135deg, var(--evil-primary), #ff8899);
-    -webkit-background-clip: text;
-    background-clip: text;
-}
-
-.role-reveal-desc {
-    color: var(--text-secondary);
-    font-size: 0.95rem;
-    line-height: 1.7;
-    max-width: 380px;
-}
-
-.role-reveal-known {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-sm);
-    justify-content: center;
-}
-
-.role-reveal-known-player {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-    padding: var(--space-xs) var(--space-md);
-    background: var(--good-bg);
-    border: 1px solid rgba(79, 140, 255, 0.2);
-    border-radius: var(--radius-full);
-    font-size: 0.85rem;
-    font-weight: 500;
-}
-
-.role-reveal-known-evil {
-    background: var(--evil-bg);
-    border-color: rgba(255, 79, 109, 0.2);
-}
-
-.role-reveal-known-avatar {
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: var(--bg-elevated);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.7rem;
-    font-weight: 700;
-}
-
-.role-reveal-btn {
-    margin-top: var(--space-md);
-    width: 100%;
-}
-
-.role-reveal-warning {
-    font-size: 0.75rem;
-    color: var(--text-muted);
-}
-
-.role-reveal-waiting {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-sm);
-    color: var(--text-secondary);
-    padding: var(--space-md) 0;
-}
-
-.role-reveal-count {
-    font-size: 0.8rem;
-    color: var(--text-muted);
+@container (max-height: 480px) and (min-width: 540px) {
+    .mirror { height: 80cqh; margin: 0; }
+    .role .end { grid-row: 2 / -1; align-self: stretch; }
 }

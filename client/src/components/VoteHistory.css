@@ -1,89 +1,27 @@
-.vote-history {
-    width: 100%;
+.votes {
+    display: grid;
+    gap: 12px;
+    margin-top: 14px;
+    text-align: left;
 }
 
-.vote-history-title {
-    font-size: 1.1rem;
-    color: var(--accent-gold);
-    margin-bottom: var(--space-lg);
+.votes li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 10px;
+    padding-top: 12px;
+    border-top: 2px solid #b7e4dd;
 }
 
-.vote-history-empty {
-    color: var(--text-muted);
-    font-size: 0.85rem;
-    text-align: center;
+.votes p {
+    grid-column: 1 / -1;
+    margin: 0;
 }
 
-.vote-history-quest {
-    margin-bottom: var(--space-lg);
+.votes .icon {
+    margin-right: 8px;
+    stroke-width: 3;
 }
 
-.vote-history-quest-title {
-    font-family: var(--font-display);
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--text-muted);
-    margin-bottom: var(--space-sm);
-}
-
-.vote-history-entries {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-sm);
-}
-
-.vote-history-entry {
-    padding: var(--space-md);
-    border-radius: var(--radius-md);
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-subtle);
-}
-
-.vote-history-approved {
-    border-left: 3px solid var(--good-primary);
-}
-
-.vote-history-rejected {
-    border-left: 3px solid var(--evil-primary);
-}
-
-.vote-history-entry-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: var(--space-xs);
-}
-
-.vote-history-leader {
-    font-weight: 600;
-    font-size: 0.85rem;
-}
-
-.vote-history-team {
-    font-size: 0.78rem;
-    color: var(--text-muted);
-    margin-bottom: var(--space-sm);
-}
-
-.vote-history-votes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-}
-
-.vote-history-vote {
-    font-size: 0.72rem;
-    padding: 2px 8px;
-    border-radius: var(--radius-full);
-}
-
-.vote-history-vote-approve {
-    background: var(--good-bg);
-    color: var(--good-primary);
-}
-
-.vote-history-vote-reject {
-    background: var(--evil-bg);
-    color: var(--evil-primary);
-}
+.votes .yes .icon { color: #0b7f93; }
+.votes .no .icon { color: var(--crimson); }

@@ -1,0 +1,37 @@
+.messages {
+    position: absolute;
+    z-index: 12;
+    left: 0;
+    right: 0;
+    top: calc(env(safe-area-inset-top) + 8px);
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding: 0 16px;
+    pointer-events: none;
+}
+
+.message {
+    max-width: 420px;
+    padding: 10px 18px;
+    border-radius: 22px;
+    background: var(--deep);
+    color: #fff;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+    text-wrap: balance;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, .5), 0 8px 20px rgba(3, 20, 50, .35);
+    pointer-events: auto;
+    animation: drop-in .4s var(--settle) both;
+}
+
+/* Most connections are back within a second. Only then is it worth mentioning */
+.message.offline {
+    pointer-events: none;
+    animation-delay: 1.2s;
+}
+
+@keyframes drop-in {
+    0% { opacity: 0; transform: translateY(-30px); }
+}

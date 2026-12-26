@@ -1,79 +1,61 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useGame } from '../context/GameContext';
+import { ROLES, WIN_REASONS } from '../game/rules';
+import useTimeline from '../game/useTimeline';
+import lake from '../lake/engine';
+import Figure, { Sword } from '../lake/Figure';
+import Players from '../lake/Players';
+import useMood from '../lake/useMood';
+import Bored from './Bored';
+import TopBar from './TopBar';
 import './GameOver.css';
 
-const WIN_REASON_TEXT = {
-    three_quests_passed: '3 quests were completed successfully',
-    three_quests_failed: '3 quests failed',
-    five_rejections: '5 consecutive team proposals were rejected',
-    merlin_assassinated: 'The Assassin correctly identified Merlin',
-    merlin_survived: 'The Assassin failed to identify Merlin',
-};
-
 export default function GameOver() {
-    const { winner, winReason, fullReveal, players, isHost, returnToLobby, restartGame } = useGame();
+    const { players, hostId, isHost, winner, winReason, fullReveal, restartGame, returnToLobby } = useGame();
+    const [opened, setOpened] = useState(0);
+    const good = winner === 'good';
+    useMood(good ? 'gold' : 'blood');
 
-    const isGoodWin = winner === 'good';
+    // Everyone's role comes up, one after the other
+    useTimeline((at) => players.forEach(({ id }, i) => at(250 + i * 120, () => {
+        setOpened(i + 1);
+        lake.ring(id, 0.5);
+    })));
 
-    const handleReturnToLobby = () => {
-        returnToLobby((res) => {
-            if (res?.error) alert(res.error);
-        });
-    };
-
-    const handleRestart = () => {
-        restartGame((res) => {
-            if (res?.error) alert(res.error);
-        });
+    const show = ({ id }, i) => {
+        const role = fullReveal?.roleAssignments[id];
+        if (!role || i >= opened) return {};
+        return {
+            color: role.team === 'good' ? '#1f86d6' : '#8c1747',
+            inside: <Figure role={role.key} />,
+            note: ROLES[role.key].short || ROLES[role.key].name,
+            className: 'face',
+        };
     };
 
     return (
-        <div className="page-center">
-            <div className="app-background" />
-            <div className={`glass-card game-over-card animate-fade-in-scale ${isGoodWin ? 'game-over-good' : 'game-over-evil'}`}>
-                <div className="game-over-banner">
-                    {isGoodWin ? '🏰' : '🔥'}
-                </div>
-                <h1 className="heading-display game-over-title">
-                    {isGoodWin ? 'Good Wins!' : 'Evil Wins!'}
-                </h1>
-                <p className="game-over-reason">
-                    {WIN_REASON_TEXT[winReason] || winReason}
-                </p>
-
-                {/* Full role reveal */}
-                {fullReveal?.roleAssignments && (
-                    <div className="game-over-reveal">
-                        <h3 className="game-over-reveal-title">Role Reveal</h3>
-                        <div className="game-over-reveal-list">
-                            {Object.entries(fullReveal.roleAssignments).map(([id, role]) => (
-                                <div key={id} className={`game-over-reveal-item ${role.team === 'good' ? 'game-over-reveal-good' : 'game-over-reveal-evil'}`}>
-                                    <span className="game-over-reveal-name">{role.playerName}</span>
-                                    <span className={`badge ${role.team === 'good' ? 'badge-good' : 'badge-evil'}`}>
-                                        {role.name}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-                {/* Host actions */}
-                {isHost && (
-                    <div className="game-over-actions">
-                        <button className="btn btn-gold btn-lg" onClick={handleRestart}>
-                            🔄 Play Again
-                        </button>
-                        <button className="btn btn-ghost" onClick={handleReturnToLobby}>
-                            Back to Lobby
-                        </button>
-                    </div>
-                )}
-
-                {!isHost && (
-                    <p className="game-over-wait animate-pulse">Waiting for host...</p>
+        <main className="scene game-over">
+            <TopBar />
+            <div className="ask" role="status">
+                <h1>{good ? 'Good wins' : 'Evil wins'}</h1>
+                <p>{WIN_REASONS[winReason]}</p>
+            </div>
+            <Players tall crown={null} show={show} center={{ width: 82, height: 164 }}>
+                <div className="trophy">{good ? <Sword colors={{ c: '#1f86d6' }} /> : <Sword broken />}</div>
+            </Players>
+            <div className={`end ${isHost ? 'two' : ''}`}>
+                {isHost ? (
+                    <>
+                        <button type="button" className="btn" onClick={restartGame}>Play again</button>
+                        <button type="button" className="btn quiet" onClick={returnToLobby}>Back to lobby</button>
+                    </>
+                ) : (
+                    <>
+                        <p>Waiting for {players.find((p) => p.id === hostId)?.name} to start the next game</p>
+                        <Bored />
+                    </>
                 )}
             </div>
-        </div>
+        </main>
     );
 }

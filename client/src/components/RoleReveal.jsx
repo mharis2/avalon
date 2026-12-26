@@ -1,80 +1,64 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useGame } from '../context/GameContext';
+import { titled } from '../game/rules';
+import Card from '../lake/Card';
+import lake from '../lake/engine';
+import useMood from '../lake/useMood';
+import Absent from './Absent';
+import Bored from './Bored';
+import RoleText from './RoleText';
+import TopBar from './TopBar';
 import './RoleReveal.css';
 
-const ROLE_ICONS = {
-    merlin: '🔮', percival: '🛡️', loyalServant: '⚜️',
-    assassin: '🗡️', morgana: '🎭', mordred: '👑', oberon: '👤', minion: '💀',
-};
-
 export default function RoleReveal() {
-    const { roleInfo, playerReady, readyCount, players } = useGame();
-    const [hasConfirmed, setHasConfirmed] = useState(false);
+    const { roleInfo, players, readyCount, acted, playerReady } = useGame();
+    const [open, setOpen] = useState(false);
+    const [seen, setSeen] = useState(false);
+    const mirror = useRef(null);
+    useMood('night');
 
     if (!roleInfo) return null;
 
-    const isGood = roleInfo.team === 'good';
-
-    const handleConfirm = () => {
-        setHasConfirmed(true);
+    const turn = () => {
+        setOpen(!open);
+        setSeen(true);
+        lake.ring(mirror.current, 1.3);
+    };
+    const ready = () => {
+        setOpen(false); // so nobody reads it while we wait
         playerReady();
     };
 
     return (
-        <div className="page-center">
-            <div className="app-background" />
-            <div className={`role-reveal-card glass-card animate-fade-in-scale ${isGood ? 'role-reveal-good' : 'role-reveal-evil'}`}>
-                {/* Role icon */}
-                <div className="role-reveal-icon">
-                    {ROLE_ICONS[roleInfo.roleKey] || '⚔'}
+        <main className="scene role">
+            <TopBar />
+            <button type="button" className="mirror" ref={mirror} onClick={turn} aria-label={open ? 'Hide your role' : 'Show your role'}>
+                <Card kind={open ? roleInfo.roleKey : 'back'} />
+            </button>
+            <div className="end">
+                <div className="ask" role="status" key={open}>
+                    {open ? (
+                        <>
+                            <h2>You are {titled(roleInfo.roleKey)}</h2>
+                            <RoleText />
+                        </>
+                    ) : (
+                        <>
+                            <h2>{seen ? 'Your secret is safe' : 'Look into the water'}</h2>
+                            <p>{seen ? 'Tap the mirror to see your role again.' : 'Make sure nobody is watching, then tap the mirror.'}</p>
+                        </>
+                    )}
                 </div>
-
-                {/* Team badge */}
-                <span className={`badge ${isGood ? 'badge-good' : 'badge-evil'}`}>
-                    {isGood ? 'Loyal to Arthur' : 'Minion of Mordred'}
-                </span>
-
-                {/* Role name */}
-                <h1 className="heading-display role-reveal-name">
-                    {roleInfo.roleName}
-                </h1>
-
-                {/* Description with player names */}
-                <p className="role-reveal-desc">{roleInfo.description}</p>
-
-                {/* Known players */}
-                {roleInfo.knownPlayers?.length > 0 && (
-                    <div className="role-reveal-known">
-                        {roleInfo.knownPlayers.map(p => (
-                            <div key={p.id} className={`role-reveal-known-player ${isGood ? '' : 'role-reveal-known-evil'}`}>
-                                <div className="role-reveal-known-avatar">
-                                    {p.name.charAt(0).toUpperCase()}
-                                </div>
-                                <span>{p.name}</span>
-                            </div>
-                        ))}
-                    </div>
-                )}
-
-                {/* Continue button */}
-                {!hasConfirmed ? (
-                    <button
-                        className={`btn ${isGood ? 'btn-primary' : 'btn-danger'} btn-lg role-reveal-btn`}
-                        onClick={handleConfirm}
-                    >
-                        I Understand — Continue
-                    </button>
+                {acted ? (
+                    <>
+                        <p>{readyCount === null ? 'Waiting for the others' : `${readyCount} of ${players.length} are ready`}</p>
+                        <Absent />
+                        <Bored />
+                    </>
                 ) : (
-                    <div className="role-reveal-waiting">
-                        <p className="animate-pulse">Waiting for all players to confirm...</p>
-                        <p className="role-reveal-count">{readyCount} / {players.length} ready</p>
-                    </div>
+                    <button type="button" className="btn" disabled={!seen} onClick={ready}>I know my role</button>
                 )}
-
-                <p className="role-reveal-warning">
-                    💡 Tip: You can view your role card anytime during the game by clicking your role badge at the top.
-                </p>
             </div>
-        </div>
+        </main>
     );
 }

@@ -1,63 +1,38 @@
 import React from 'react';
 import { useGame } from '../context/GameContext';
+import { people } from '../game/words';
+import Icon from './Icon';
+import Sheet from './Sheet';
 import './VoteHistory.css';
 
-export default function VoteHistory() {
-    const { voteHistory, players, currentQuestIndex } = useGame();
+export default function VoteHistory({ onClose }) {
+    const { voteHistory, questResults, players, gone, playerId } = useGame();
+    const nameOf = (id) => (id === playerId ? 'You' : [...players, ...gone].find((p) => p.id === id)?.name || 'Someone who left');
 
-    if (!voteHistory || voteHistory.length === 0) {
-        return (
-            <div className="vote-history">
-                <h3 className="heading-display vote-history-title">Vote History</h3>
-                <p className="vote-history-empty">No votes yet</p>
-            </div>
-        );
-    }
-
-    // Group by quest
-    const quests = {};
-    voteHistory.forEach(entry => {
-        const qi = entry.questIndex ?? 0;
-        if (!quests[qi]) quests[qi] = [];
-        quests[qi].push(entry);
-    });
+    const outcome = ({ approved, calledOff, questIndex }) => {
+        if (!approved) return 'Team rejected';
+        if (calledOff) return 'Called off';
+        const quest = questResults[questIndex];
+        if (!quest) return 'On the quest now';
+        return quest.passed ? 'Quest succeeded' : 'Quest failed';
+    };
+    const voters = (votes, vote) => Object.keys(votes).filter((id) => votes[id] === vote).map(nameOf).join(', ') || 'Nobody';
 
     return (
-        <div className="vote-history">
-            <h3 className="heading-display vote-history-title">Vote History</h3>
-            {Object.entries(quests).map(([qi, entries]) => (
-                <div key={qi} className="vote-history-quest">
-                    <h4 className="vote-history-quest-title">Quest {Number(qi) + 1}</h4>
-                    <div className="vote-history-entries">
-                        {entries.map((entry, i) => (
-                            <div key={i} className={`vote-history-entry ${entry.approved ? 'vote-history-approved' : 'vote-history-rejected'}`}>
-                                <div className="vote-history-entry-header">
-                                    <span className="vote-history-leader">👑 {entry.leader.name}</span>
-                                    <span className={`badge ${entry.approved ? 'badge-good' : 'badge-evil'}`}>
-                                        {entry.approved ? 'Approved' : 'Rejected'}
-                                    </span>
-                                </div>
-                                <div className="vote-history-team">
-                                    Team: {entry.team.map(p => p.name).join(', ')}
-                                </div>
-                                <div className="vote-history-votes">
-                                    {Object.entries(entry.votes).map(([playerId, vote]) => {
-                                        const player = players.find(p => p.id === playerId);
-                                        return (
-                                            <span
-                                                key={playerId}
-                                                className={`vote-history-vote ${vote === 'approve' ? 'vote-history-vote-approve' : 'vote-history-vote-reject'}`}
-                                            >
-                                                {player?.name || '?'} {vote === 'approve' ? '👍' : '👎'}
-                                            </span>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            ))}
-        </div>
+        <Sheet label="Past votes" onClose={onClose}>
+            <h2>Past votes</h2>
+            {voteHistory.length === 0 && <p>Nobody has voted yet. Every vote of this game will be listed here.</p>}
+            <ol className="votes">
+                {[...voteHistory].reverse().map((entry, i) => (
+                    <li key={voteHistory.length - i}>
+                        <b>Quest {entry.questIndex + 1}, led by {entry.leader.id === playerId ? 'you' : entry.leader.name}</b>
+                        <span>{outcome(entry)}</span>
+                        <p>Team: {people(entry.team, playerId)}</p>
+                        <p className="yes"><Icon name="check" />{voters(entry.votes, 'approve')}</p>
+                        <p className="no"><Icon name="cross" />{voters(entry.votes, 'reject')}</p>
+                    </li>
+                ))}
+            </ol>
+        </Sheet>
     );
 }

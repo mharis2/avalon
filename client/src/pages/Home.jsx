@@ -1,120 +1,94 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import TopBar from '../components/TopBar';
 import { useGame } from '../context/GameContext';
+import { MAX_PLAYERS, MIN_PLAYERS } from '../game/rules';
+import lake from '../lake/engine';
+import Island from '../lake/island';
+import useMood from '../lake/useMood';
 import './Home.css';
 
 export default function Home() {
-    const { createRoom, joinRoom } = useGame();
+    const { connected, rejoining, createRoom, joinRoom } = useGame();
     const [mode, setMode] = useState(null); // 'create' | 'join'
     const [name, setName] = useState('');
-    const [roomCode, setRoomCode] = useState('');
+    const [code, setCode] = useState('');
     const [error, setError] = useState('');
-    const [loading, setLoading] = useState(false);
+    const [waiting, setWaiting] = useState(false);
+    const island = useRef(null);
+    useMood('dawn');
+    useLayoutEffect(() => lake.add(new Island(island.current)), []);
 
-    const handleCreate = () => {
-        if (!name.trim()) return setError('Enter your name');
-        setLoading(true);
+    const joining = mode === 'join';
+
+    const submit = (e) => {
+        e.preventDefault();
+        if (!name.trim()) return setError('Enter your name first.');
+        if (joining && code.trim().length < 6) return setError('A room code has 6 characters.');
         setError('');
-        createRoom(name.trim(), (res) => {
-            setLoading(false);
-            if (res.error) setError(res.error);
-        });
+        setWaiting(true);
+        const fail = (text) => {
+            setWaiting(false);
+            setError(text);
+        };
+        if (joining) joinRoom(code.trim(), name.trim(), fail);
+        else createRoom(name.trim(), fail);
     };
-
-    const handleJoin = () => {
-        if (!name.trim()) return setError('Enter your name');
-        if (!roomCode.trim()) return setError('Enter a room code');
-        setLoading(true);
+    const back = () => {
+        setMode(null);
         setError('');
-        joinRoom(roomCode.trim(), name.trim(), (res) => {
-            setLoading(false);
-            if (res.error) setError(res.error);
-        });
     };
 
     return (
-        <div className="page-center">
-            <div className="app-background" />
-            <div className="home-container">
-                {/* Logo */}
-                <div className="home-logo animate-fade-in-up">
-                    <div className="home-logo-icon">⚔</div>
-                    <h1 className="heading-display home-title">AVALON</h1>
-                    <p className="home-subtitle">The Resistance</p>
-                </div>
+        <main className={`scene home ${mode ? 'form' : ''}`}>
+            <canvas className="island" ref={island} aria-hidden="true" />
+            <TopBar />
+            <h1>Avalon</h1>
 
-                {/* Action Area */}
-                {!mode ? (
-                    <div className="home-actions animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
-                        <button className="btn btn-primary btn-lg home-btn" onClick={() => setMode('create')}>
-                            Create Game
-                        </button>
-                        <button className="btn btn-ghost btn-lg home-btn" onClick={() => setMode('join')}>
-                            Join Game
-                        </button>
-                    </div>
-                ) : (
-                    <div className="home-form glass-card animate-fade-in-scale">
-                        <h2 className="home-form-title">
-                            {mode === 'create' ? 'Create a New Game' : 'Join a Game'}
-                        </h2>
-
-                        <div className="home-form-fields">
+            {mode && (
+                <form onSubmit={submit}>
+                    <label>
+                        Your name
+                        <input
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            maxLength={20}
+                            autoComplete="nickname"
+                            autoFocus
+                        />
+                    </label>
+                    {joining && (
+                        <label>
+                            Room code
                             <input
-                                className="input"
-                                type="text"
-                                placeholder="Your name"
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                maxLength={20}
-                                autoFocus
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                        mode === 'create' ? handleCreate() : handleJoin();
-                                    }
-                                }}
+                                className="code"
+                                value={code}
+                                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                                maxLength={6}
+                                autoComplete="off"
+                                autoCapitalize="characters"
+                                spellCheck="false"
                             />
+                        </label>
+                    )}
+                    {error && <p className="error" role="alert">{error}</p>}
+                    <button type="submit" className="btn" disabled={waiting}>
+                        {waiting ? (connected ? 'One moment' : 'Connecting') : joining ? 'Join game' : 'Create game'}
+                    </button>
+                    <button type="button" className="btn quiet small" onClick={back}>Back</button>
+                </form>
+            )}
 
-                            {mode === 'join' && (
-                                <input
-                                    className="input"
-                                    type="text"
-                                    placeholder="Room code"
-                                    value={roomCode}
-                                    onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
-                                    maxLength={6}
-                                    style={{ textTransform: 'uppercase', letterSpacing: '0.2em', textAlign: 'center' }}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter') handleJoin();
-                                    }}
-                                />
-                            )}
-                        </div>
-
-                        {error && <p className="home-error">{error}</p>}
-
-                        <div className="home-form-actions">
-                            <button
-                                className="btn btn-primary btn-lg"
-                                onClick={mode === 'create' ? handleCreate : handleJoin}
-                                disabled={loading}
-                            >
-                                {loading ? 'Connecting...' : mode === 'create' ? 'Create Room' : 'Join Room'}
-                            </button>
-                            <button
-                                className="btn btn-ghost btn-sm"
-                                onClick={() => { setMode(null); setError(''); }}
-                            >
-                                ← Back
-                            </button>
-                        </div>
-                    </div>
-                )}
-
-                {/* Footer */}
-                <p className="home-footer animate-fade-in" style={{ animationDelay: '0.5s' }}>
-                    5–10 Players • Social Deduction
-                </p>
-            </div>
-        </div>
+            {!mode && (
+                <div className="end">
+                    {rejoining ? <p className="lead" role="status">Finding your seat again</p> : (
+                        <>
+                            <p className="lead">A game of hidden loyalty for {MIN_PLAYERS}&nbsp;to&nbsp;{MAX_PLAYERS}&nbsp;players</p>
+                            <button type="button" className="btn" onClick={() => setMode('create')}>Create game</button>
+                            <button type="button" className="btn quiet" onClick={() => setMode('join')}>Join game</button>
+                        </>
+                    )}
+                </div>
+            )}
+        </main>
     );
 }

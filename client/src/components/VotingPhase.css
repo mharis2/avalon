@@ -1,58 +1,66 @@
-.voting-phase {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-lg);
+.ballot {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    width: 100%;
 }
 
-.voting-team {
+.ballot button {
+    height: 84px;
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
     justify-content: center;
-    gap: var(--space-sm);
+    gap: 8px;
+    border-radius: 42px;
+    font: 400 24px/1 var(--heading);
+    box-shadow: inset 0 4px 0 rgba(255, 255, 255, .45), inset 0 -8px 0 rgba(0, 0, 0, .14), 0 8px 18px rgba(6, 40, 61, .28);
+    transition: transform .35s var(--jelly);
 }
 
-.voting-team-member {
-    padding: var(--space-xs) var(--space-md);
-    background: var(--good-bg);
-    border: 1px solid rgba(79, 140, 255, 0.2);
-    border-radius: var(--radius-full);
-    font-size: 0.85rem;
-    font-weight: 500;
-    color: var(--good-primary);
+.ballot button:active {
+    transform: scale(1.05, .86);
 }
 
-.voting-buttons {
-    display: flex;
-    gap: var(--space-md);
+.ballot .yes {
+    background: var(--gold);
+    color: var(--deep);
 }
 
-.voting-btn {
-    min-width: 140px;
+.ballot .no {
+    background: var(--crimson);
+    color: #fff;
 }
 
-.voting-waiting {
+.ballot .icon {
+    width: 28px;
+    height: 28px;
+    stroke-width: 3.4;
+}
+
+.sealed {
+    width: 100%;
+    padding: 14px 20px;
+    border-radius: 28px;
+    background: var(--deep);
+    color: #fff;
+    animation: rise .4s both;
+}
+
+.counts {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-sm);
-    color: var(--text-secondary);
+    gap: inherit;
 }
 
-.voting-count {
-    font-size: 0.8rem;
-    color: var(--text-muted);
+@container (max-height: 690px) {
+    .ballot button { height: 62px; }
+    .sealed { padding: 10px 18px; font-size: 16px; }
 }
 
-.voting-on-team-note {
-    font-size: 0.8rem;
-    color: var(--good-primary);
-    font-weight: 500;
-}
-
-.voting-leader-note {
-    font-size: 0.8rem;
-    color: var(--accent-gold);
-    font-weight: 500;
-    font-style: italic;
+/* No room for two lines: the drops alone say how many teams were rejected */
+@container (max-height: 560px) {
+    .counts { flex-direction: row; gap: 20px; }
+    .counts .rejections span { position: absolute; clip-path: inset(50%); }
+    .sealed ~ .small { display: none; } /* the bar has the same button */
 }

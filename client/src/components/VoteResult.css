@@ -1,0 +1,17 @@
+.tally {
+    font-size: 22px;
+}
+
+.tally b {
+    margin: 0 5px;
+    font: 400 44px/1 var(--heading);
+}
+
+/* Room for the verdict, so the ring stays where it is when it comes */
+.vote-result .ask p {
+    min-height: 1.35em;
+}
+
+.drop.voted .icon {
+    animation: pop .35s var(--settle);
+}

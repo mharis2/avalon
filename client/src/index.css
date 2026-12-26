@@ -1,452 +1,487 @@
-/* ═══════════════════════════════════════════════════════════════════
-   AVALON — Design System
-   ═══════════════════════════════════════════════════════════════════ */
+/*
+ * Everything that more than one screen uses. Styles for a single screen are next to its component.
+ * The water is drawn by lake/. Its colors are in lake/water.js. The engine sets data-mood on .lake, and
+ * .pale while the water is dark, so the text always stands out.
+ */
 
-/* ─── CSS Custom Properties ────────────────────────────────────────── */
 :root {
-  /* Background layers */
-  --bg-primary: #06060c;
-  --bg-secondary: #0c0c16;
-  --bg-card: #111122;
-  --bg-card-hover: #161633;
-  --bg-elevated: #1a1a33;
-  --bg-overlay: rgba(6, 6, 12, 0.85);
-
-  /* Text */
-  --text-primary: #e8e8f0;
-  --text-secondary: #8888aa;
-  --text-muted: #555577;
-  --text-accent: #ffffff;
-
-  /* Good (Blue/Gold) */
-  --good-primary: #4f8cff;
-  --good-secondary: #3366cc;
-  --good-glow: rgba(79, 140, 255, 0.4);
-  --good-bg: rgba(79, 140, 255, 0.08);
-
-  /* Evil (Red/Crimson) */
-  --evil-primary: #ff4f6d;
-  --evil-secondary: #cc3355;
-  --evil-glow: rgba(255, 79, 109, 0.4);
-  --evil-bg: rgba(255, 79, 109, 0.08);
-
-  /* Accent (Gold) */
-  --accent-gold: #ffd700;
-  --accent-gold-glow: rgba(255, 215, 0, 0.3);
-
-  /* Neutral */
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-medium: rgba(255, 255, 255, 0.12);
-  --border-strong: rgba(255, 255, 255, 0.2);
-
-  /* Functional */
-  --success: #22c55e;
-  --error: #ef4444;
-  --warning: #f59e0b;
-
-  /* Typography */
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-display: 'Cinzel', 'Georgia', serif;
-
-  /* Spacing */
-  --space-xs: 4px;
-  --space-sm: 8px;
-  --space-md: 16px;
-  --space-lg: 24px;
-  --space-xl: 32px;
-  --space-2xl: 48px;
-  --space-3xl: 64px;
-
-  /* Border radius */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
-  --radius-full: 9999px;
-
-  /* Transitions */
-  --transition-fast: 150ms ease;
-  --transition-base: 250ms ease;
-  --transition-slow: 400ms ease;
-
-  /* Shadows */
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
-  --shadow-glow-good: 0 0 20px var(--good-glow), 0 0 40px rgba(79, 140, 255, 0.15);
-  --shadow-glow-evil: 0 0 20px var(--evil-glow), 0 0 40px rgba(255, 79, 109, 0.15);
-  --shadow-glow-gold: 0 0 20px var(--accent-gold-glow), 0 0 40px rgba(255, 215, 0, 0.1);
+    --deep: #06283d;
+    --foam: #f2fcff;
+    --gold: #ffc63d;
+    --crimson: #c3174a;
+    --heading: 'Milonga', 'Averia Sans Libre', serif;
+    --jelly: cubic-bezier(.3, 2, .5, 1);
+    --settle: cubic-bezier(.3, 1.7, .5, 1);
 }
 
-/* ─── Reset & Base ─────────────────────────────────────────────────── */
-*, *::before, *::after {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+    min-width: 0;
 }
 
-html {
-  font-size: 16px;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
+html,
 body {
-  font-family: var(--font-body);
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  min-height: 100vh;
-  overflow-x: hidden;
-  line-height: 1.6;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: #2fc7c0;
 }
 
-#root {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+h1, h2, h3, p, ol, ul {
+    margin: 0;
+    padding: 0;
 }
 
-/* ─── Animated Background ──────────────────────────────────────────── */
-.app-background {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(79, 140, 255, 0.08), transparent),
-    radial-gradient(ellipse 60% 40% at 80% 100%, rgba(255, 79, 109, 0.06), transparent),
-    radial-gradient(ellipse 50% 60% at 10% 80%, rgba(255, 215, 0, 0.04), transparent),
-    var(--bg-primary);
+ol, ul {
+    list-style: none;
 }
 
-/* ─── Glass Card ───────────────────────────────────────────────────── */
-.glass-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transition: all var(--transition-base);
+button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
 }
 
-.glass-card:hover {
-  border-color: var(--border-medium);
+button:disabled {
+    cursor: default;
 }
 
-.glass-card-elevated {
-  background: var(--bg-elevated);
-  box-shadow: var(--shadow-md);
+:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+}
+
+/* ─── The lake ─────────────────────────────────────────────────────── */
+.lake {
+    --ink: var(--deep);
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    container-type: size;
+    color: var(--ink);
+    font: 400 17px/1.35 'Averia Sans Libre', system-ui, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.lake.pale {
+    --ink: var(--foam);
+}
+
+.water,
+.splash {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.splash {
+    z-index: 10;
+    pointer-events: none;
+}
+
+/* .still: this device has no WebGL. The engine paints plain colors behind it instead */
+.still .water {
+    visibility: hidden;
+}
+
+/* ─── A screen ─────────────────────────────────────────────────────── */
+.scene {
+    position: absolute;
+    inset: 0;
+    max-width: 560px;
+    margin-inline: auto;
+    padding: env(safe-area-inset-top) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.lake h1 {
+    font: 400 52px/1 var(--heading);
+    text-wrap: balance;
+}
+
+.lake h2 {
+    font: 400 30px/1.08 var(--heading);
+    text-wrap: balance;
+}
+
+.lake p {
+    text-wrap: pretty;
+}
+
+.ask {
+    width: 100%;
+    padding-top: 16px;
+}
+
+.ask p {
+    margin-top: 4px;
+}
+
+.end {
+    width: 100%;
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.absent {
+    font-weight: 700;
+}
+
+.absent button {
+    min-height: 40px;
+    padding: 0 12px;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.pop {
+    animation: pop .5s var(--settle);
+}
+
+.icon {
+    width: 1.25em;
+    height: 1.25em;
+    flex: none;
+    vertical-align: -.25em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.figure {
+    display: block;
 }
 
 /* ─── Buttons ──────────────────────────────────────────────────────── */
 .btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-sm);
-  font-family: var(--font-body);
-  font-weight: 600;
-  font-size: 0.95rem;
-  padding: 12px 28px;
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: all var(--transition-base);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  position: relative;
-  overflow: hidden;
+    width: 100%;
+    min-height: 60px;
+    padding: 6px 20px;
+    border-radius: 30px;
+    background: var(--deep);
+    color: #fff;
+    font: 400 24px/1.05 var(--heading);
+    box-shadow: inset 0 3px 0 rgba(255, 255, 255, .22), inset 0 -6px 0 rgba(0, 0, 0, .22), 0 8px 18px rgba(6, 40, 61, .28);
+    transition: transform .35s var(--jelly), opacity .3s, background .3s;
+}
+
+.btn:active:not(:disabled) {
+    transform: scale(1.03, .9);
 }
 
 .btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-  transform: none !important;
+    background: rgba(6, 40, 61, .42);
+    box-shadow: none;
 }
 
-.btn:not(:disabled):hover {
-  transform: translateY(-1px);
+.pale .btn {
+    background: #ffd75e;
+    color: var(--deep);
 }
 
-.btn:not(:disabled):active {
-  transform: translateY(0) scale(0.98);
+.pale .btn:disabled {
+    background: rgba(190, 230, 255, .2);
+    color: #e6f7ff;
 }
 
-.btn-primary {
-  background: linear-gradient(135deg, var(--good-primary), var(--good-secondary));
-  color: #fff;
-  box-shadow: var(--shadow-glow-good);
+.lake .btn.quiet {
+    background: rgba(255, 255, 255, .82);
+    color: var(--deep);
 }
 
-.btn-primary:not(:disabled):hover {
-  box-shadow: 0 0 30px var(--good-glow), 0 0 60px rgba(79, 140, 255, 0.2);
+.lake .btn.red:not(:disabled) {
+    background: #d61d50;
+    color: #fff;
 }
 
-.btn-danger {
-  background: linear-gradient(135deg, var(--evil-primary), var(--evil-secondary));
-  color: #fff;
-  box-shadow: var(--shadow-glow-evil);
+.lake .btn.small {
+    width: auto;
+    min-height: 46px;
+    padding-inline: 24px;
+    font-size: 19px;
 }
 
-.btn-danger:not(:disabled):hover {
-  box-shadow: 0 0 30px var(--evil-glow), 0 0 60px rgba(255, 79, 109, 0.2);
+/* ─── The bar at the top ───────────────────────────────────────────── */
+.bar {
+    width: calc(100% + 20px);
+    height: 54px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    transition: opacity .3s;
 }
 
-.btn-gold {
-  background: linear-gradient(135deg, var(--accent-gold), #cc9900);
-  color: #1a1a00;
-  box-shadow: var(--shadow-glow-gold);
+.bar.quiet {
+    visibility: hidden;
 }
 
-.btn-gold:not(:disabled):hover {
-  box-shadow: 0 0 30px var(--accent-gold-glow), 0 0 60px rgba(255, 215, 0, 0.15);
+.bar button {
+    min-width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-weight: 700;
 }
 
-.btn-ghost {
-  background: transparent;
-  color: var(--text-secondary);
-  border: 1px solid var(--border-medium);
+.bar .bar-link {
+    padding: 0 12px;
 }
 
-.btn-ghost:not(:disabled):hover {
-  background: var(--bg-card);
-  color: var(--text-primary);
-  border-color: var(--border-strong);
+.bar-icons {
+    display: flex;
+    margin-left: auto;
 }
 
-.btn-sm {
-  font-size: 0.8rem;
-  padding: 8px 18px;
+/* ─── Players on the water ─────────────────────────────────────────── */
+.pool {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    margin-top: 12px; /* for the crown, which stands out above the highest drop */
 }
 
-.btn-lg {
-  font-size: 1.1rem;
-  padding: 16px 40px;
-  border-radius: var(--radius-lg);
+/* The engine places the drops in pixels of the whole lake, so their box must not move with the screen */
+.drops {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
 }
 
-/* ─── Inputs ───────────────────────────────────────────────────────── */
-.input {
-  width: 100%;
-  font-family: var(--font-body);
-  font-size: 1rem;
-  padding: 14px 18px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  border: 1px solid var(--border-medium);
-  border-radius: var(--radius-md);
-  outline: none;
-  transition: all var(--transition-base);
+/* What the engine moves on every frame. It carries no other styles, so that costs the browser very little */
+.drops > div {
+    position: absolute;
+    contain: layout style;
+    will-change: transform;
 }
 
-.input:focus {
-  border-color: var(--good-primary);
-  box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.15);
+.drops > [data-fresh] {
+    animation: appear .6s both;
 }
 
-.input::placeholder {
-  color: var(--text-muted);
+/* --r, --touch and --room come from the engine: radius, touch area, and width that is free for the name */
+.drop {
+    position: absolute;
+    left: calc(var(--touch) / -2);
+    top: calc(var(--touch) / -2);
+    width: var(--touch);
+    height: var(--touch);
+    border-radius: 50%;
 }
 
-/* ─── Headings (Display font) ──────────────────────────────────────── */
-.heading-display {
-  font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: 0.03em;
+.drop .skin {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(2 * var(--r));
+    height: calc(2 * var(--r));
+    margin: calc(-1 * var(--r));
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    transition: transform .35s var(--jelly);
 }
 
-/* ─── Badges / Tags ────────────────────────────────────────────────── */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  padding: 4px 10px;
-  border-radius: var(--radius-full);
+.drop.light .skin {
+    color: var(--deep);
 }
 
-.badge-good {
-  background: var(--good-bg);
-  color: var(--good-primary);
-  border: 1px solid rgba(79, 140, 255, 0.2);
+.drop:not(:disabled):active .skin {
+    transform: scale(1.18, .84);
 }
 
-.badge-evil {
-  background: var(--evil-bg);
-  color: var(--evil-primary);
-  border: 1px solid rgba(255, 79, 109, 0.2);
+.drop .skin b {
+    font: 400 max(18px, calc(var(--r) * .93))/1 var(--heading);
 }
 
-.badge-gold {
-  background: rgba(255, 215, 0, 0.08);
-  color: var(--accent-gold);
-  border: 1px solid rgba(255, 215, 0, 0.2);
+.drop .skin .icon {
+    width: max(20px, var(--r));
+    height: max(20px, var(--r));
+    stroke-width: 3.4;
 }
 
-/* ─── Page Container ───────────────────────────────────────────────── */
-.page-container {
-  width: 100%;
-  max-width: 900px;
-  margin: 0 auto;
-  padding: var(--space-lg);
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+.drop .name {
+    position: absolute;
+    left: 50%;
+    top: calc(50% + var(--r) + 3px);
+    max-width: var(--room);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transform: translateX(-50%);
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1.15;
 }
 
-.page-center {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  padding: var(--space-lg);
+.drop .name small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    font-weight: 400;
 }
 
-/* ─── Animations ───────────────────────────────────────────────────── */
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+.drop.in .name {
+    top: calc(50% + var(--r) * .5);
+    padding: 2px 7px;
+    border-radius: 9px;
+    background: var(--deep);
+    color: #fff;
+    font-size: 13px;
 }
 
-@keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(30px); }
-  to { opacity: 1; transform: translateY(0); }
+/* In a small team there is only room for the names */
+.tight .drop.in .skin b {
+    opacity: 0;
 }
 
-@keyframes fadeInScale {
-  from { opacity: 0; transform: scale(0.9); }
-  to { opacity: 1; transform: scale(1); }
+.tight .drop.in .name {
+    top: 50%;
+    transform: translate(-50%, -50%);
 }
 
-@keyframes slideInRight {
-  from { opacity: 0; transform: translateX(100%); }
-  to { opacity: 1; transform: translateX(0); }
+.drop .crown {
+    position: absolute;
+    left: 50%;
+    top: calc(50% - var(--r) * .83 - 22px);
+    width: 25px;
+    height: 25px;
+    margin-left: -12.5px;
+    fill: var(--gold);
+    stroke: var(--deep);
+    stroke-width: 1.8;
 }
 
-@keyframes slideOutRight {
-  from { opacity: 1; transform: translateX(0); }
-  to { opacity: 0; transform: translateX(100%); }
+.drop.away .name {
+    opacity: .6;
 }
 
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+/* A character that shows its face */
+.drop.face .skin {
+    overflow: hidden;
+    place-items: end center;
 }
 
-@keyframes glow {
-  0%, 100% { box-shadow: 0 0 20px rgba(79, 140, 255, 0.3); }
-  50% { box-shadow: 0 0 40px rgba(79, 140, 255, 0.6); }
+.drop.face .figure {
+    width: 88%;
+    margin-bottom: -10%;
+    animation: pop .5s var(--settle);
 }
 
-@keyframes countdownPop {
-  0% { transform: scale(0.3); opacity: 0; }
-  50% { transform: scale(1.2); opacity: 1; }
-  80% { transform: scale(0.95); }
-  100% { transform: scale(1); opacity: 1; }
+.still .drop .skin {
+    background: var(--color);
 }
 
-@keyframes countdownFade {
-  0% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(2); }
+.middle {
+    position: absolute;
+    left: 50%;
+    top: var(--middle, 50%);
+    transform: translate(-50%, -50%);
+    white-space: nowrap;
+    line-height: 1.1;
 }
 
-@keyframes shimmer {
-  0% { background-position: -200% center; }
-  100% { background-position: 200% center; }
+/* A number fills the height that the players leave for it, minus a line of text below it */
+.middle > b {
+    --number: calc(var(--tall) - var(--line, 0px));
+    display: block;
+    font: 400 calc(var(--number) / .9)/.9 var(--heading);
 }
 
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
+/* ─── Cards ────────────────────────────────────────────────────────── */
+.card {
+    display: block;
+    width: 100%;
+    aspect-ratio: 240 / 368;
+    border-radius: 999px;
+    background: #123f86;
 }
 
-.animate-fade-in {
-  animation: fadeIn 0.4s ease forwards;
+/* ─── Movement ─────────────────────────────────────────────────────── */
+@keyframes pop {
+    0% { transform: scale(0); }
 }
 
-.animate-fade-in-up {
-  animation: fadeInUp 0.5s ease forwards;
+@keyframes appear {
+    0% { opacity: 0; }
 }
 
-.animate-fade-in-scale {
-  animation: fadeInScale 0.4s ease forwards;
+@keyframes rise {
+    0% { opacity: 0; transform: translateY(12px); }
 }
 
-.animate-pulse {
-  animation: pulse 2s ease-in-out infinite;
+@media (hover: hover) {
+    .btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+    }
 }
 
-.animate-float {
-  animation: float 3s ease-in-out infinite;
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        transition-delay: 0s !important;
+    }
 }
 
-/* ─── Tooltip ──────────────────────────────────────────────────────── */
-.tooltip-wrapper {
-  position: relative;
-  display: inline-flex;
+/* ─── Small phones, and phones with a tall browser bar ─────────────── */
+@container (max-height: 690px) {
+    .scene { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+    .lake h1 { font-size: 46px; }
+    .lake h2 { font-size: 25px; }
+    .bar { height: 46px; }
+    .ask { padding-top: 9px; }
+    .ask p { margin-top: 2px; font-size: 16px; }
+    .end { gap: 8px; }
+    .btn { min-height: 52px; font-size: 22px; }
 }
 
-.tooltip-wrapper .tooltip {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%) scale(0.9);
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-  font-size: 0.75rem;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-medium);
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transition: all var(--transition-fast);
-  z-index: 100;
+@container (max-height: 560px) {
+    .drop .name { font-size: 14px; }
+    .drop .name small { font-size: 12.5px; }
 }
 
-.tooltip-wrapper:hover .tooltip {
-  opacity: 1;
-  transform: translateX(-50%) scale(1);
-}
+/* ─── Phones on their side: the picture on the left, words and buttons on the right ─── */
+@container (max-height: 480px) and (min-width: 540px) {
+    .scene:not(.result, .home) {
+        max-width: 900px;
+        display: grid;
+        grid-template: auto auto auto 1fr / 1fr 1fr;
+        column-gap: 24px;
+        justify-items: center;
+    }
 
-/* ─── Scrollbar ────────────────────────────────────────────────────── */
-::-webkit-scrollbar {
-  width: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--border-medium);
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--border-strong);
-}
-
-/* ─── Responsive ───────────────────────────────────────────────────── */
-@media (max-width: 768px) {
-  :root {
-    --space-lg: 16px;
-    --space-xl: 24px;
-    --space-2xl: 32px;
-    --space-3xl: 48px;
-  }
-
-  .btn-lg {
-    font-size: 1rem;
-    padding: 14px 32px;
-  }
-}
-
-@media (max-width: 480px) {
-  .page-container {
-    padding: var(--space-md);
-  }
+    .scene > * { grid-column: 2; }
+    .end, .tray { grid-row: 4; align-self: end; }
+    .pool, .mirror, .hand, .stage { grid-column: 1; grid-row: 1 / -1; }
+    .pool, .stage { height: 100%; }
 }
