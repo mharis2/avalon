@@ -21,7 +21,7 @@ const EVIL = { a: '#cf2a55', b: '#5a1550', d: '#2a0b38', l: '#c9b2da', w: '#ffff
 
 export const TINTS = {
     merlin: { ...GOOD, a: '#2f6fe0', b: '#1c3f9e', d: '#122a6e' },
-    percival: { ...GOOD, a: '#c8234f', b: '#a85a10', c: '#f7ac25', e: '#d67f14', l: '#ffe9a0', g: '#8f1238' },
+    percival: { ...GOOD, a: '#b9652c', b: '#8a4420', c: '#f7ac25', d: '#4c1f14', e: '#d67f14', g: '#2f6fe0' },
     loyalServant: { ...GOOD, a: '#17a5a3', b: '#0b6672' },
     assassin: EVIL,
     morgana: { ...EVIL, a: '#a02fa8', b: '#6a1a7c', c: '#8a4a2a', l: '#f2dcf3' },

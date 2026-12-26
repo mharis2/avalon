@@ -4,7 +4,7 @@ title: Role
 cluster: rules
 universe: live
 status: verified
-verified_at: 2026-12-26, on top of commit 0159d29
+verified_at: 2026-12-26, on top of commit 4c75eee
 entity: server/src/gameLogic.js
 description: The eight characters, who knows whom, and the host's role switches
 ---
@@ -46,7 +46,7 @@ The server works out what each role knows and sends each player only their own r
 
 - **Hits:**
   - **What a role is called and does** is told in three places on the client: `ROLES` in [rules.js](../../../client/src/game/rules.js), which names it everywhere and explains it in the rules, `HINTS` in [Lobby.jsx](../../../client/src/pages/Lobby.jsx), and [RoleText.jsx](../../../client/src/components/RoleText.jsx), which tells players what their own role knows.
-  - **What a role looks like** is a symbol, not a person: a shape in `FIGURES` in [figures.js](../../../client/src/lake/figures.js), its colors in `TINTS` in [paint.js](../../../client/src/lake/paint.js) and, for an Evil one, its key in `EVIL_CARDS` there. [lake](../screens/lake.md) says where it has to be readable.
+  - **What a role looks like** is a symbol, not a person, and Percival's should have no religious meaning, so not the Grail. It is a shape in `FIGURES` in [figures.js](../../../client/src/lake/figures.js), its colors in `TINTS` in [paint.js](../../../client/src/lake/paint.js) and, for an Evil one, its key in `EVIL_CARDS` there. [lake](../screens/lake.md) says where it has to be readable.
   - **A new optional role** needs `ROLES`, `assignRoles()`, `getRoleInfo()`, and `enabledRoles` and `toggleRole()` in Room.js, as well as all of those, and `OPTIONAL_ROLES` in rules.js.
   - **The keys `assassin` and `merlin`** are compared by name in `assassinate()` and `assassinIsHere()` in Room.js, and `assassin` also in [Assassination.jsx](../../../client/src/components/Assassination.jsx) and [useTurn.js](../../../client/src/game/useTurn.js).
 - **Does not hit:** [game-context](../wire/game-context.md), which stores the role as it arrives.
