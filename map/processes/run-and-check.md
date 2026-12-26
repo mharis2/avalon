@@ -35,7 +35,7 @@ The server reads `PORT` and `CORS_ORIGIN`. The client reads `VITE_SERVER_URL`, b
 | Part | Where | How to put a new version online |
 |---|---|---|
 | page | https://avalon-with-friends.vercel.app, the project `avalon-with-friends` on Vercel | `vercel deploy --prod` in `client/`. Vercel is not connected to GitHub, so a push does not change the page. The first time, `vercel link` ties the folder to the project |
-| server | https://avalon-9j3i.onrender.com, on Render | push to `main` on GitHub |
+| server | https://avalon-9j3i.onrender.com, on Render | push to `main` on GitHub. The dashboard of Render shows which commit is live. If yours is not there after ten minutes, press Manual Deploy there: on 2026-12-26 a push alone did not change the server |
 
 - **Put both online together, the page first.** The new page gets on with the old server. An old page cannot come back into a game on a new server if the way of rejoining has changed.
 - **A new version of the server ends every game that is running**, because games are only kept in memory.
